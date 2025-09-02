@@ -7,7 +7,7 @@ const reportSchema = new Schema({
   description: { type: String },
   type: { type: String, required: true },
 }, { timestamps: { createdAt: 'createdTimestamp', updatedAt: false } }); 
-// Only keep createdTimestamp
+// For Report, I customized timestamps so it only stores createdTimestamp and not updatedAt (since reports usually aren’t “updated,” they’re generated once).
 
 const Report = mongoose.model('Report', reportSchema);
 
