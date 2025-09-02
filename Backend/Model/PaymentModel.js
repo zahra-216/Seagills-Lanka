@@ -8,6 +8,9 @@ const paymentSchema = new Schema({
   preorderID: { type: Schema.Types.ObjectId, ref: 'Preorder', required: true } // 1:1 with Preorder
 }, { timestamps: true });
 
+//enforce 1:1 relationship between preorder + payment 
+paymentSchema.index({ preorderID: 1 }, { unique: true });
+
 const Payment = mongoose.model('Payment', paymentSchema);
 
 module.exports = Payment;
