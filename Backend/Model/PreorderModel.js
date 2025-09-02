@@ -1,0 +1,28 @@
+//CONTAINS PREORDER + PREORDERPRODUCT CAZ THEY'RE CLOSELY TIED
+const mongoose = require('mongoose');
+const { Schema } = mongoose;
+
+// Preorder
+const preorderSchema = new Schema({
+  orderDate: { type: Date, required: true },
+  orderStatus: { type: String, required: true },
+  totalAmount: { type: Number, required: true },
+  registeredCustomerID: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // FK -> User
+  branchID: { type: Schema.Types.ObjectId, ref: 'Branch', required: true }            // FK -> Branch
+}, { timestamps: true });
+
+const Preorder = mongoose.model('Preorder', preorderSchema);
+
+// PreorderProduct (M:N between Preorder and Product)
+const preorderProductSchema = new Schema({
+  preorderID: { type: Schema.Types.ObjectId, ref: 'Preorder', required: true },
+  productID: { type: Schema.Types.ObjectId, ref: 'Product', required: true },
+  quantity: { type: Number, required: true }
+}, { timestamps: true });
+
+// Ensure uniqueness for combination
+preorderProductSchema.index({ preorderID: 1, productID: 1 }, { unique: true });
+
+const PreorderProduct = mongoose.model('PreorderProduct', preorderProductSchema);
+
+module.exports = { Preorder, PreorderProduct };
