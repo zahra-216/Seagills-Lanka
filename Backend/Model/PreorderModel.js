@@ -7,6 +7,9 @@ const preorderSchema = new Schema({
   orderDate: { type: Date, required: true },
   orderStatus: { type: String, required: true },
   totalAmount: { type: Number, required: true },
+  // validate the role in your CONTROLLER when adding a new reocrd:
+    //const user = await User.findById(stockManagerID);
+    //if (user.role !== 'RegisteredCustomer') throw new Error('Invalid RegisteredCustomer');
   registeredCustomerID: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // FK -> User
   branchID: { type: Schema.Types.ObjectId, ref: 'Branch', required: true }            // FK -> Branch
 }, { timestamps: true });

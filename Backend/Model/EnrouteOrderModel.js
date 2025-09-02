@@ -1,9 +1,15 @@
 //SIMILAR TO PREORDER, HAS ENROUTEORDER + ENROUTEORDERPRODUCT TABLES CAZ THEY ARE CLOSELY TIED
+const mongoose = require('mongoose');
+const { Schema } = mongoose;
+
 // EnrouteOrder
 const enrouteOrderSchema = new Schema({
   customerLocation: { type: String, required: true },
   contactNum: { type: String, required: true },
   date: { type: Date, required: true },
+  // validate the role in your CONTROLLER when adding a new reocrd:
+    //const user = await User.findById(stockManagerID);
+    //if (user.role !== 'DeliveryCoordinator') throw new Error('Invalid DeliveryCoordinator');
   deliveryCoordinatorID: { type: Schema.Types.ObjectId, ref: 'User', required: true } // must be DeliveryCoordinator
 }, { timestamps: true });
 
