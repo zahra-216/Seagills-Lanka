@@ -5,6 +5,8 @@ const express = require("express");
 const mongoose = require("mongoose");
 
 const truckRouter = require("./Route/TruckRoute"); // import the truck router
+const branchRouter = require("./Route/BranchRoute"); // import the branch router
+const routeRouter = require("./Route/RouteRoute"); // import the route router
 
 const app = express(); // create express app instance
 
@@ -18,6 +20,9 @@ app.use(express.json());
 
 // Use the truck router
 app.use("/trucks", truckRouter);
+app.use("/branches", branchRouter);
+// Mount the route router
+app.use("/routes", routeRouter);
 
 //connect to cluster on mongo db (free server)
 //on mongo db, make a user = seagills_lanka_admin, password = uEAo9r3DN1CqWCJZ
