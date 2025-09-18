@@ -4,12 +4,20 @@
 const express = require("express");
 const mongoose = require("mongoose");
 
+const truckRouter = require("./Route/TruckRoute"); // import the truck router
+
 const app = express(); // create express app instance
 
-//middleware
-app.use("/",(req, res, next) => {
-    res.send("Working.....");
-})
+// //middleware
+// app.use("/",(req, res, next) => {
+//     res.send("Working.....");
+// })
+
+// Middleware to parse JSON
+app.use(express.json());
+
+// Use the truck router
+app.use("/trucks", truckRouter);
 
 //connect to cluster on mongo db (free server)
 //on mongo db, make a user = seagills_lanka_admin, password = uEAo9r3DN1CqWCJZ
