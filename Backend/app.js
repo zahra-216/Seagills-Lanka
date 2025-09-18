@@ -13,7 +13,7 @@ app.use("/",(req, res, next) => {
 
 //connect to cluster on mongo db (free server)
 //on mongo db, make a user = seagills_lanka_admin, password = uEAo9r3DN1CqWCJZ
-mongoose.connect("mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/")
+mongoose.connect("mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka")
 .then(() => console.log("Connected to MongoDB"))
 .then(() => {
     app.listen(5000); //backend server will now be available at http://localhost:5000/
