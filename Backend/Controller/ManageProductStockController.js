@@ -1,7 +1,8 @@
 const mongoose = require("mongoose");
 const ManageProductStock = require("../Model/ManageProductStockModel");
 
-// Register dummy Product and Branch models if not already registered
+
+// Register dummy Product and Branch models if not already registere
 if (!mongoose.models.Product) {
   mongoose.model("Product", new mongoose.Schema({}, { strict: false }));
 }
