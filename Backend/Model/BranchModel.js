@@ -5,7 +5,22 @@ const { Schema } = mongoose;
 const branchSchema = new Schema({
   branchName: { type: String, required: true, unique: true },
   branchAddress: { type: String, required: true },
-}, { timestamps: true }); //standard practice to add timestamp=true caz adds createdAt + updatedAt fields
+  location: {
+    type: {
+      type: String,
+      enum: ['Point'],
+      required: true,
+      default: 'Point'
+    },
+    coordinates: {
+      type: [Number], // [longitude, latitude]
+      required: true
+    }
+  }
+}, { timestamps: true });
+
+// Create 2dsphere index for geospatial queries
+branchSchema.index({ location: '2dsphere' });
 
 const Branch = mongoose.model('Branch', branchSchema);
 
