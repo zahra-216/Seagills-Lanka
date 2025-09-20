@@ -7,12 +7,21 @@ const enrouteOrderSchema = new Schema({
   customerLocation: { type: String, required: true },
   contactNum: { type: String, required: true },
   date: { type: Date, required: true },
-  // validate the role in your CONTROLLER when adding a new reocrd:
-    //const user = await User.findById(stockManagerID);
-    //if (user.role !== 'DeliveryCoordinator') throw new Error('Invalid DeliveryCoordinator');
-  deliveryCoordinatorID: { type: Schema.Types.ObjectId, ref: 'User', required: true } // must be DeliveryCoordinator
+  deliveryCoordinatorID: { type: Schema.Types.ObjectId, ref: 'User', required: false }, 
+  note: { type: String, default: "" },
+  
+  // Sprint 2 fields
+  status: { 
+    type: String, 
+    enum: ['pending', 'accepted', 'rejected'], 
+    default: 'pending' 
+  },
+  acceptedAt: { type: Date },
+  rejectedAt: { type: Date },
+  rejectionReason: { type: String },
+  estimatedArrival: { type: Date },
+  coordinatorNotes: { type: String, default: "" }
 }, { timestamps: true });
-
 const EnrouteOrder = mongoose.model('EnrouteOrder', enrouteOrderSchema);
 
 // EnrouteOrderProduct (M:N)

@@ -7,9 +7,16 @@ const mongoose = require("mongoose");
 const app = express(); // create express app instance
 
 //middleware
-app.use("/",(req, res, next) => {
-    res.send("Working.....");
-})
+// app.use("/",(req, res, next) => {
+//     res.send("Working.....");
+// })
+
+//Middleware to parse JSON requests
+app.use(express.json());
+//middleware to parse URL-encoded data
+app.use(express.urlencoded({ extended: false }));
+
+app.use('/api/enroute-orders', require('./Route/EnrouteOrderRoute'));
 
 //connect to cluster on mongo db (free server)
 //on mongo db, make a user = seagills_lanka_admin, password = uEAo9r3DN1CqWCJZ
