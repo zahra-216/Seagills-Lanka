@@ -1,40 +1,64 @@
 //uEAo9r3DN1CqWCJZ
 
-//connect express and mongoose that you installed using npm i express, npm i mongoose
+// Dependencies
 const express = require("express");
 const mongoose = require("mongoose");
+const http = require("http");        // <-- require http BEFORE using it
+const socketio = require("socket.io");
+const path = require("path");
 
 const app = express(); // create express app instance
 
-// Body parser middleware to read JSON
+// Body parser middleware
 app.use(express.json());
 
-const http = require("http");
+// Create HTTP server and wrap app
 const server = http.createServer(app);
 
+// Setup socket.io
+const io = socketio(server);
 
+// EJS setup
+app.set("view engine", "ejs");
+app.use(express.static(path.join(__dirname, "public")));
 
-const truckRouter = require("./Route/TruckRoute"); // import the truck router
-const branchRouter = require("./Route/BranchRoute"); // import the branch router
-const routeRouter = require("./Route/RouteRoute"); // import the route router
+app.get("/", (req, res) => {
+  res.render("index");
+});
+
+// Routers
+const truckRouter = require("./Route/TruckRoute");
+const branchRouter = require("./Route/BranchRoute");
+const routeRouter = require("./Route/RouteRoute");
 const truckRouteRouter = require("./Route/TruckRouteRoute");
+const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
+const supplierRoutes = require("./Route/SupplierRoute");
 
-// Import ManageProductStock routes
-const manageProductStockRoutes = require('./Route/ManageProductStockRoute');
-app.use("/api/manage-stock", manageProductStockRoutes); // prefix routes
+app.use("/trucks", truckRouter);
+app.use("/branches", branchRouter);
+app.use("/routes", routeRouter);
+app.use("/truck-routes", truckRouteRouter);
+app.use("/api/manage-stock", manageProductStockRoutes);
+app.use("/api/suppliers", supplierRoutes);
 
-// Import Supplier routes
-const supplierRoutes = require('./Route/SupplierRoute');
-app.use("/api/suppliers", supplierRoutes); // prefix routes
+// Socket.io logic
+io.on("connection", (socket) => {
+  console.log("User connected:", socket.id);
 
+  socket.on("send-location", (data) => {
+    io.emit("receive-location", { id: socket.id, ...data });
+  });
 
-//connect to cluster on mongo db (free server)
-//on mongo db, make a user = seagills_lanka_admin, password = uEAo9r3DN1CqWCJZ
-mongoose.connect("mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka")
-.then(() => console.log("Connected to MongoDB"))
-.then(() => {
-   // app.listen(5000); //backend server will now be available at http://localhost:5000/
-   server.listen(5000);
-})
-.catch((err) => console.log((err)));
- 
+  socket.on("disconnect", () => {
+    io.emit("user-disconnected", socket.id);
+  });
+});
+
+// MongoDB connect + start server
+mongoose
+  .connect("mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka")
+  .then(() => console.log("Connected to MongoDB"))
+  .then(() => {
+    server.listen(5000, () => console.log("Server running on http://localhost:5000"));
+  })
+  .catch((err) => console.log(err));
