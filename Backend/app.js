@@ -3,8 +3,15 @@
 //connect express and mongoose that you installed using npm i express, npm i mongoose
 const express = require("express");
 const mongoose = require("mongoose");
+
+const app = express(); // create express app instance
+
 // Body parser middleware to read JSON
 app.use(express.json());
+
+const http = require("http");
+const server = http.createServer(app);
+
 
 
 const truckRouter = require("./Route/TruckRoute"); // import the truck router
@@ -19,9 +26,6 @@ app.use("/api/manage-stock", manageProductStockRoutes); // prefix routes
 // Import Supplier routes
 const supplierRoutes = require('./Route/SupplierRoute');
 app.use("/api/suppliers", supplierRoutes); // prefix routes
-
-
-const app = express(); // create express app instance
 
 
 //connect to cluster on mongo db (free server)
