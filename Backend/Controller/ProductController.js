@@ -199,6 +199,31 @@ const deleteProduct = async (req, res) => {
   }
 };
 
+// Get products by category (for organizing loading)
+const getProductsByCategory = async (req, res) => {
+  try {
+    const { category } = req.params;
+
+    const products = await Product.find({ category }).select(
+      "productName productDescription category price"
+    );
+
+    res.status(200).json({
+      success: true,
+      message: `Products in ${category} category retrieved successfully`,
+      category,
+      count: products.length,
+      products,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error retrieving products by category",
+      error: error.message,
+    });
+  }
+};
+
 // Additional Utility Methods
 // SEARCH - Search products by name or category
 const searchProducts = async (req, res) => {
@@ -349,6 +374,7 @@ module.exports = {
   updateProduct,
   deleteProduct,
   searchProducts,
+  getProductsByCategory,
   getProductCategories,
   getProductStatistics,
 };
