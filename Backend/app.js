@@ -3,7 +3,7 @@
 // Dependencies
 const express = require("express");
 const mongoose = require("mongoose");
-const http = require("http");        // <-- require http BEFORE using it
+const http = require("http");
 const socketio = require("socket.io");
 const path = require("path");
 
@@ -33,6 +33,7 @@ const routeRouter = require("./Route/RouteRoute");
 const truckRouteRouter = require("./Route/TruckRouteRoute");
 const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
 const supplierRoutes = require("./Route/SupplierRoute");
+const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
 
 app.use("/trucks", truckRouter);
 app.use("/branches", branchRouter);
@@ -40,25 +41,39 @@ app.use("/routes", routeRouter);
 app.use("/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
+app.use("/api/route", orsRoute); // ORS route
 
-// Socket.io logic
+// Track connected users
+let connectedUsers = 0;
+
 io.on("connection", (socket) => {
-  console.log("User connected:", socket.id);
+  connectedUsers++;
+  console.log(`User connected: ${socket.id}`);
+  console.log(`Total users being tracked: ${connectedUsers}`);
 
+  // Receive device location
   socket.on("send-location", (data) => {
     io.emit("receive-location", { id: socket.id, ...data });
   });
 
+  // Handle disconnect
   socket.on("disconnect", () => {
+    connectedUsers--;
+    console.log(`User disconnected: ${socket.id}`);
+    console.log(`Total users being tracked: ${connectedUsers}`);
     io.emit("user-disconnected", socket.id);
   });
 });
 
 // MongoDB connect + start server
 mongoose
-  .connect("mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka")
+  .connect(
+    "mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka"
+  )
   .then(() => console.log("Connected to MongoDB"))
   .then(() => {
-    server.listen(5000, () => console.log("Server running on http://localhost:5000"));
+    server.listen(5000, () =>
+      console.log("Server running on http://localhost:5000")
+    );
   })
   .catch((err) => console.log(err));
