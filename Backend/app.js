@@ -1,55 +1,79 @@
 //uEAo9r3DN1CqWCJZ
 
-//connect express and mongoose that you installed using npm i express, npm i mongoose
+// Dependencies
 const express = require("express");
 const mongoose = require("mongoose");
+const http = require("http");
+const socketio = require("socket.io");
+const path = require("path");
 
 const app = express(); // create express app instance
 
-// Body parser middleware to read JSON
+// Body parser middleware
 app.use(express.json());
 
+// Create HTTP server and wrap app
+const server = http.createServer(app);
 
-const userRoutes = require("./Route/UserRoute");
-// Login route
-app.use("/api/users", userRoutes);
+// Setup socket.io
+const io = socketio(server);
 
-const productRoutes = require("./Route/ProductRoute");
-// Product route
-app.use("/api/products", productRoutes);
+// EJS setup
+app.set("view engine", "ejs");
+app.use(express.static(path.join(__dirname, "public")));
 
-const truckRouter = require("./Route/TruckRoute"); // import the truck router
-const branchRouter = require("./Route/BranchRoute"); // import the branch router
-const routeRouter = require("./Route/RouteRoute"); // import the route router
+app.get("/", (req, res) => {
+  res.render("index");
+});
+
+// Routers
+const truckRouter = require("./Route/TruckRoute");
+const branchRouter = require("./Route/BranchRoute");
+const routeRouter = require("./Route/RouteRoute");
 const truckRouteRouter = require("./Route/TruckRouteRoute");
+const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
+const supplierRoutes = require("./Route/SupplierRoute");
+const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
 
-// Import ManageProductStock routes
-const manageProductStockRoutes = require('./Route/ManageProductStockRoute');
-app.use("/api/manage-stock", manageProductStockRoutes); // prefix routes
+app.use("/trucks", truckRouter);
+app.use("/branches", branchRouter);
+app.use("/routes", routeRouter);
+app.use("/truck-routes", truckRouteRouter);
+app.use("/api/manage-stock", manageProductStockRoutes);
+app.use("/api/suppliers", supplierRoutes);
+app.use("/api/route", orsRoute); // ORS route
 
-// Import Supplier routes
-const supplierRoutes = require('./Route/SupplierRoute');
-app.use("/api/suppliers", supplierRoutes); // prefix routes
+// Track connected users
+let connectedUsers = 0;
 
+io.on("connection", (socket) => {
+  connectedUsers++;
+  console.log(`User connected: ${socket.id}`);
+  console.log(`Total users being tracked: ${connectedUsers}`);
 
+  // Receive device location
+  socket.on("send-location", (data) => {
+    io.emit("receive-location", { id: socket.id, ...data });
+  });
 
-mongoose.connect("mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka")
-.then(() => {
-   console.log("Connected to MongoDB");
-   app.listen(5000, () => {
-      console.log("Server running on http://localhost:5000");
-   });
-})
-.catch((err) => console.log(err));
+  // Handle disconnect
+  socket.on("disconnect", () => {
+    connectedUsers--;
+    console.log(`User disconnected: ${socket.id}`);
+    console.log(`Total users being tracked: ${connectedUsers}`);
+    io.emit("user-disconnected", socket.id);
+  });
+});
 
-
-//connect to cluster on mongo db (free server)
-//on mongo db, make a user = seagills_lanka_admin, password = uEAo9r3DN1CqWCJZ
-// mongoose.connect("mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka")
-// .then(() => console.log("Connected to MongoDB"))
-// .then(() => {
-//    // app.listen(5000); //backend server will now be available at http://localhost:5000/
-//    server.listen(5000);
-// })
-// .catch((err) => console.log((err)));
- 
+// MongoDB connect + start server
+mongoose
+  .connect(
+    "mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka"
+  )
+  .then(() => console.log("Connected to MongoDB"))
+  .then(() => {
+    server.listen(5000, () =>
+      console.log("Server running on http://localhost:5000")
+    );
+  })
+  .catch((err) => console.log(err));
