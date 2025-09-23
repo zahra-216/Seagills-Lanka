@@ -43,6 +43,6 @@ const enrouteOrderSchema = new Schema(
   { timestamps: true }
 );
 
-const EnrouteOrder = mongoose.model("EnrouteOrder", enrouteOrderSchema);
+const EnrouteOrder = mongoose.models.EnrouteOrder || mongoose.model("EnrouteOrder", enrouteOrderSchema);
 
 module.exports = EnrouteOrder;

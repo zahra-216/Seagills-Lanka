@@ -16,19 +16,15 @@ const userSchema = new Schema({
   }
 }, { discriminatorKey: 'role', timestamps: true });
 
-const User = mongoose.model('User', userSchema);
+// Safe model creation
+const User = mongoose.models.User || mongoose.model('User', userSchema);
 
-// Admin - no extra fields, just a discriminator
-const Admin = User.discriminator('Admin', new Schema({}));
 
-// RegisteredCustomer - no extra fields
-const RegisteredCustomer = User.discriminator('RegisteredCustomer', new Schema({}));
-
-// StockManager - no extra fields
-const StockManager = User.discriminator('StockManager', new Schema({}));
-
-// DeliveryCoordinator - has branchID
-const DeliveryCoordinator = User.discriminator('DeliveryCoordinator', new Schema({
+// Discriminators
+const Admin = User.discriminators?.Admin || User.discriminator('Admin', new Schema({}));
+const RegisteredCustomer = User.discriminators?.RegisteredCustomer || User.discriminator('RegisteredCustomer', new Schema({}));
+const StockManager = User.discriminators?.StockManager || User.discriminator('StockManager', new Schema({}));
+const DeliveryCoordinator = User.discriminators?.DeliveryCoordinator || User.discriminator('DeliveryCoordinator', new Schema({
   branchID: { type: Schema.Types.ObjectId, ref: 'Branch', required: true }
 }));
 

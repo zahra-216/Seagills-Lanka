@@ -33,5 +33,6 @@ assignedTruckSchema.index(
   { unique: true }
 );
 
-const AssignedTruck = mongoose.model("AssignedTruck", assignedTruckSchema);
+// Use safe model creation to prevent OverwriteModelError
+const AssignedTruck = mongoose.models.AssignedTruck || mongoose.model("AssignedTruck", assignedTruckSchema);
 module.exports = AssignedTruck;

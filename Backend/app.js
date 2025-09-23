@@ -53,13 +53,11 @@ app.use("/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
 app.use("/api/products", productRouter);
-app.use("/api/products", userRouter);
+app.use("/api/users", userRouter);
 app.use("/api/drivers", driverRouter);
 app.use("/api/daily-loadings", dailyLoadingRouter);
 app.use("/api/assigned-trucks", assignedTruckRouter);
 app.use("/api/preorders", preorderRouter);
-app.use("/api/enroute-orders", enrouteOrderRouter);
-app.use("/api/payments", paymentRouter);
 app.use("/api/route", orsRoute); // ORS route
 
 // Track connected users

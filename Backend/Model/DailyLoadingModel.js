@@ -54,6 +54,6 @@ const dailyLoadingSchema = new Schema(
 
 // Prevent duplicate truck assignments on same date
 dailyLoadingSchema.index({ truckID: 1, date: 1 }, { unique: true });
-
-const DailyLoading = mongoose.model("DailyLoading", dailyLoadingSchema);
+// Safe model creation
+const DailyLoading = mongoose.models.DailyLoading || mongoose.model("DailyLoading", dailyLoadingSchema);
 module.exports = DailyLoading;

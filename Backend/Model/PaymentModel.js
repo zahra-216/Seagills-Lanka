@@ -11,6 +11,6 @@ const paymentSchema = new Schema({
 //enforce 1:1 relationship between preorder + payment 
 paymentSchema.index({ preorderID: 1 }, { unique: true });
 
-const Payment = mongoose.model('Payment', paymentSchema);
+const Payment = mongoose.models.Payment || mongoose.model('Payment', paymentSchema);
 
 module.exports = Payment;

@@ -45,7 +45,7 @@ const preorderProductSchema = new Schema(
 // Ensure uniqueness for combination
 preorderProductSchema.index({ preorderID: 1, productID: 1 }, { unique: true });
 
-const PreorderProduct = mongoose.model(
+const PreorderProduct = mongoose.models.PreorderProduct || mongoose.model(
   "PreorderProduct",
   preorderProductSchema
 );
