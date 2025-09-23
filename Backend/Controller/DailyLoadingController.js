@@ -2,67 +2,29 @@ const DailyLoading = require("../Model/DailyLoadingModel");
 const Truck = require("../Model/TruckModel");
 const { DeliveryCoordinator } = require("../Model/UserModel");
 const Product = require("../Model/ProductModel");
+const { PreorderProduct } = require("../Model/PreorderModel");
+const mongoose = require("mongoose");
 
 // Allowed status values
 const STATUS_ENUM = ["loading", "completed", "departed"];
 
-// CREATE Daily Loading
+// The main function to create the daily loading manifest
 exports.createDailyLoading = async (req, res) => {
   try {
-    const {
-      truckID,
-      coordinatorID,
-      category,
-      date,
-      loadedItems,
-      totalWeight,
-      loadingStartTime,
-      loadingEndTime,
-    } = req.body;
+    const { truckID, coordinatorID, date, truckCategory, defaultStockItems } =
+      req.body;
 
-    // Validate required fields
-    if (
-      !truckID ||
-      !coordinatorID ||
-      !category ||
-      !date ||
-      !loadedItems?.length
-    ) {
+    // 1. Validation
+    if (!truckID || !coordinatorID || !date || !truckCategory) {
       return res.status(400).json({
         message:
-          "truckID, coordinatorID, category, date, and loadedItems are required.",
+          "truckID, coordinatorID, date, and truckCategory are required.",
       });
     }
 
-    // Validate Truck
-    const truck = await Truck.findById(truckID);
-    if (!truck) return res.status(404).json({ message: "Truck not found" });
-
-    // Validate Coordinator
-    const coordinator = await DeliveryCoordinator.findById(coordinatorID);
-    if (!coordinator)
-      return res.status(404).json({ message: "Coordinator not found" });
-
-    // Validate loadedItems using Promise.all
-    try {
-      await Promise.all(
-        loadedItems.map(async (item) => {
-          const product = await Product.findById(item.productID);
-          if (!product)
-            throw new Error(`Product not found for ID: ${item.productID}`);
-          if (item.quantity <= 0)
-            throw new Error("Quantity must be greater than 0");
-        })
-      );
-    } catch (err) {
-      return res.status(400).json({ message: err.message });
-    }
-
-    // Normalize date (set hours to start of day)
     const loadingDate = new Date(date);
     loadingDate.setHours(0, 0, 0, 0);
 
-    // Prevent duplicate truck assignment on same date
     const existingLoading = await DailyLoading.findOne({
       truckID,
       date: {
@@ -76,31 +38,106 @@ exports.createDailyLoading = async (req, res) => {
       });
     }
 
+    // 2. Automatically find and populate pre-order products for this truck's category
+    let totalWeight = 0;
+    const loadedPreorderProducts = [];
+
+    const preordersForTruck = await PreorderProduct.aggregate([
+      {
+        $lookup: {
+          from: "preorders",
+          localField: "preorderID",
+          foreignField: "_id",
+          as: "preorderInfo",
+        },
+      },
+      { $unwind: "$preorderInfo" },
+      {
+        $match: {
+          "preorderInfo.orderDate": {
+            $gte: loadingDate,
+            $lt: new Date(loadingDate.getTime() + 24 * 60 * 60 * 1000),
+          },
+        },
+      },
+      {
+        $lookup: {
+          from: "products",
+          localField: "productID",
+          foreignField: "_id",
+          as: "productInfo",
+        },
+      },
+      { $unwind: "$productInfo" },
+      { $match: { "productInfo.category": truckCategory } },
+      {
+        $project: {
+          _id: 1, // PreorderProduct ID
+          quantity: "$quantity",
+          weightInKg: "$productInfo.weightInKg",
+        },
+      },
+    ]);
+
+    for (const item of preordersForTruck) {
+      if (item.weightInKg) {
+        totalWeight += item.quantity * item.weightInKg;
+      }
+      loadedPreorderProducts.push({ preorderProductID: item._id });
+    }
+
+    // 3. Process and add default stock items to the manifest
+    const loadedStockItems = [];
+    if (defaultStockItems && defaultStockItems.length > 0) {
+      for (const item of defaultStockItems) {
+        const product = await Product.findById(item.productID);
+        if (product) {
+          if (product.weightInKg) {
+            totalWeight += item.quantity * product.weightInKg;
+          }
+          loadedStockItems.push({
+            productID: item.productID,
+            quantity: item.quantity,
+          });
+        }
+      }
+    }
+
+    // 4. Create the new DailyLoading record
     const newLoading = new DailyLoading({
       truckID,
       coordinatorID,
-      category,
+      category: truckCategory,
       date: loadingDate,
-      loadedItems,
+      loadedPreorderProducts,
+      loadedStockItems,
       totalWeight,
-      loadingStartTime,
-      loadingEndTime,
+      status: "loading",
     });
 
     await newLoading.save();
-    res.status(201).json(newLoading);
+
+    res.status(201).json({
+      success: true,
+      message: `Daily loading manifest created for truck ${truckID} on ${date}`,
+      manifest: newLoading,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
 };
 
-// GET All Daily Loadings (for all dates)
+// GET all Daily Loadings
 exports.getAllDailyLoadings = async (req, res) => {
   try {
     const loadings = await DailyLoading.find()
       .populate("truckID")
       .populate("coordinatorID")
-      .populate("loadedItems.productID");
+      .populate({
+        path: "loadedPreorderProducts.preorderProductID",
+        populate: { path: "productID" },
+      })
+      .populate("loadedStockItems.productID");
     res.json(loadings);
   } catch (error) {
     res.status(500).json({ message: error.message });
@@ -113,44 +150,14 @@ exports.getDailyLoadingById = async (req, res) => {
     const loading = await DailyLoading.findById(req.params.id)
       .populate("truckID")
       .populate("coordinatorID")
-      .populate("loadedItems.productID");
+      .populate({
+        path: "loadedPreorderProducts.preorderProductID",
+        populate: { path: "productID" },
+      })
+      .populate("loadedStockItems.productID");
     if (!loading)
       return res.status(404).json({ message: "Daily loading not found" });
     res.json(loading);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-};
-
-// Get Today's Daily Loadings
-exports.getTodayLoadings = async (req, res) => {
-  try {
-    const today = new Date();
-    const start = new Date(today);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(today);
-    end.setHours(23, 59, 59, 999);
-
-    const loadings = await DailyLoading.find({
-      date: { $gte: start, $lte: end },
-    })
-      .populate("truckID", "plateNo colour")
-      .populate("coordinatorID", "firstName lastName username")
-      .populate("loadedItems.productID", "productName category price unit")
-      .select(
-        "date status loadedItems totalWeight loadingStartTime loadingEndTime"
-      );
-
-    if (!loadings.length) {
-      return res.status(404).json({ message: "No loadings found for today" });
-    }
-
-    res.json({
-      success: true,
-      date: today.toISOString().split("T")[0],
-      count: loadings.length,
-      loadings,
-    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -161,52 +168,69 @@ exports.updateDailyLoading = async (req, res) => {
   try {
     const { id } = req.params;
     const {
-      loadedItems,
+      loadedPreorderProducts,
+      loadedStockItems,
       status,
-      totalWeight,
       loadingStartTime,
       loadingEndTime,
     } = req.body;
 
     const updateData = {};
+    let totalWeight = 0;
 
-    // Validate and set loadedItems if provided
-    if (loadedItems) {
-      await Promise.all(
-        loadedItems.map(async (item) => {
-          const product = await Product.findById(item.productID);
-          if (!product)
-            throw new Error(`Product not found for ID: ${item.productID}`);
-          if (item.quantity <= 0)
-            throw new Error("Quantity must be greater than 0");
-        })
+    // If a new list of loadedPreorderProducts is provided, recalculate its weight
+    if (loadedPreorderProducts) {
+      const preorderItems = await Promise.all(
+        loadedPreorderProducts.map((item) =>
+          PreorderProduct.findById(item.preorderProductID).populate("productID")
+        )
       );
-      updateData.loadedItems = loadedItems;
+      preorderItems.forEach((item) => {
+        if (item && item.productID && item.productID.weightInKg) {
+          totalWeight += item.quantity * item.productID.weightInKg;
+        }
+      });
+      updateData.loadedPreorderProducts = loadedPreorderProducts;
     }
 
-    // Validate and set status
+    // If a new list of loadedStockItems is provided, recalculate its weight
+    if (loadedStockItems) {
+      const stockItems = await Promise.all(
+        loadedStockItems.map((item) => Product.findById(item.productID))
+      );
+      stockItems.forEach((product, index) => {
+        if (product && product.weightInKg) {
+          totalWeight += loadedStockItems[index].quantity * product.weightInKg;
+        }
+      });
+      updateData.loadedStockItems = loadedStockItems;
+    }
+
+    if (loadedPreorderProducts || loadedStockItems) {
+      updateData.totalWeight = totalWeight;
+    }
+
     if (status) {
-      if (!STATUS_ENUM.includes(status)) {
+      const validStatuses = ["loading", "completed", "departed"];
+      if (!validStatuses.includes(status)) {
         return res.status(400).json({ message: "Invalid status value" });
       }
       updateData.status = status;
-    } else if (loadingEndTime) {
-      // If loadingEndTime provided but no status, auto-set to completed
-      updateData.status = "completed";
     }
-
-    if (totalWeight !== undefined) updateData.totalWeight = totalWeight;
     if (loadingStartTime) updateData.loadingStartTime = loadingStartTime;
     if (loadingEndTime) updateData.loadingEndTime = loadingEndTime;
 
     const updatedRecord = await DailyLoading.findByIdAndUpdate(id, updateData, {
       new: true,
       runValidators: true,
-    }).populate([
-      { path: "truckID", select: "plateNo colour" },
-      { path: "coordinatorID", select: "firstName lastName username" },
-      { path: "loadedItems.productID", select: "productName category price" },
-    ]);
+    })
+      .populate("truckID", "plateNo colour")
+      .populate("coordinatorID", "firstName lastName username")
+      .populate({
+        path: "loadedPreorderProducts.preorderProductID",
+        populate: { path: "productID", select: "productName category price" },
+      })
+      .populate("loadedStockItems.productID", "productName category price");
 
     if (!updatedRecord) {
       return res.status(404).json({ message: "Daily loading not found" });
@@ -244,17 +268,66 @@ exports.getLoadingsByTruckId = async (req, res) => {
     const loadings = await DailyLoading.find({ truckID: truckId })
       .populate("truckID", "plateNo colour")
       .populate("coordinatorID", "firstName lastName username")
-      .populate("loadedItems.productID", "productName category price unit")
+      .populate({
+        path: "loadedPreorderProducts.preorderProductID",
+        populate: {
+          path: "productID",
+          select: "productName category price unit",
+        },
+      })
+      .populate("loadedStockItems.productID", "productName category price unit")
       .select(
-        "date status loadedItems totalWeight loadingStartTime loadingEndTime"
+        "date status loadedPreorderProducts loadedStockItems totalWeight loadingStartTime loadingEndTime"
       );
 
-    if (!loadings.length)
+    if (!loadings.length) {
       return res
         .status(404)
         .json({ message: "No loadings found for this truck" });
+    }
 
     res.json({ success: true, count: loadings.length, loadings });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
+
+// GET Today's Daily Loadings
+exports.getTodayLoadings = async (req, res) => {
+  try {
+    const today = new Date();
+    const start = new Date(today);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(today);
+    end.setHours(23, 59, 59, 999);
+
+    const loadings = await DailyLoading.find({
+      date: { $gte: start, $lte: end },
+    })
+      .populate("truckID", "plateNo colour")
+      .populate("coordinatorID", "firstName lastName username")
+      .populate({
+        path: "loadedPreorderProducts.preorderProductID",
+        populate: {
+          path: "productID",
+          select: "productName category price unit",
+        },
+      })
+      .populate("loadedStockItems.productID", "productName category price unit")
+      .select(
+        "date status loadedPreorderProducts loadedStockItems totalWeight loadingStartTime loadingEndTime"
+      );
+
+    if (!loadings.length) {
+      return res.status(404).json({ message: "No loadings found for today" });
+    }
+
+    res.json({
+      success: true,
+      date: today.toISOString().split("T")[0],
+      count: loadings.length,
+      loadings,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -271,9 +344,16 @@ exports.getLoadingsByCoordinatorId = async (req, res) => {
     const loadings = await DailyLoading.find({ coordinatorID: coordinatorId })
       .populate("truckID", "plateNo colour")
       .populate("coordinatorID", "firstName lastName username")
-      .populate("loadedItems.productID", "productName category price unit")
+      .populate({
+        path: "loadedPreorderProducts.preorderProductID",
+        populate: {
+          path: "productID",
+          select: "productName category price unit",
+        },
+      })
+      .populate("loadedStockItems.productID", "productName category price unit")
       .select(
-        "date status loadedItems totalWeight loadingStartTime loadingEndTime"
+        "date status loadedPreorderProducts loadedStockItems totalWeight loadingStartTime loadingEndTime"
       );
 
     if (!loadings.length)
@@ -303,9 +383,16 @@ exports.getLoadingsByDate = async (req, res) => {
     })
       .populate("truckID", "plateNo colour")
       .populate("coordinatorID", "firstName lastName username")
-      .populate("loadedItems.productID", "productName category price unit")
+      .populate({
+        path: "loadedPreorderProducts.preorderProductID",
+        populate: {
+          path: "productID",
+          select: "productName category price unit",
+        },
+      })
+      .populate("loadedStockItems.productID", "productName category price unit")
       .select(
-        "date status loadedItems totalWeight loadingStartTime loadingEndTime"
+        "date status loadedPreorderProducts loadedStockItems totalWeight loadingStartTime loadingEndTime"
       );
 
     if (!loadings.length)

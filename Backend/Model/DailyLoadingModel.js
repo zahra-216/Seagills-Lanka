@@ -4,7 +4,11 @@ const { Schema } = mongoose;
 const dailyLoadingSchema = new Schema(
   {
     truckID: { type: Schema.Types.ObjectId, ref: "Truck", required: true },
-    coordinatorID: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    coordinatorID: {
+      type: Schema.Types.ObjectId,
+      ref: "DeliveryCoordinator",
+      required: true,
+    },
     category: {
       type: String,
       enum: ["fish", "meat", "veg & spices", "fruits"],
@@ -12,7 +16,19 @@ const dailyLoadingSchema = new Schema(
     },
     date: { type: Date, required: true },
 
-    loadedItems: [
+    // This array holds the products from pre-orders
+    loadedPreorderProducts: [
+      {
+        preorderProductID: {
+          type: Schema.Types.ObjectId,
+          ref: "PreorderProduct",
+          required: true,
+        },
+      },
+    ],
+
+    // This array holds the default stock loaded onto the truck
+    loadedStockItems: [
       {
         productID: {
           type: Schema.Types.ObjectId,
@@ -20,18 +36,13 @@ const dailyLoadingSchema = new Schema(
           required: true,
         },
         quantity: { type: Number, required: true },
-        unit: {
-          type: String,
-          enum: ["kg", "g", "nos", "pcs", "bunch"],
-          required: true,
-        },
-        notes: { type: String },
       },
     ],
 
-    totalWeight: { type: Number },
-    loadingStartTime: { type: String },
-    loadingEndTime: { type: String },
+    // Auto-calculated total weight from both loadedPreorderProducts and loadedStockItems
+    totalWeight: { type: Number, default: 0 },
+    loadingStartTime: { type: Date },
+    loadingEndTime: { type: Date },
     status: {
       type: String,
       enum: ["loading", "completed", "departed"],
