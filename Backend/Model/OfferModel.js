@@ -13,5 +13,5 @@ const offerSchema = new Schema({
 // Ensure uniqueness for combination (caz partial keys arent supporte,so this enusresthey are unique together)
 offerSchema.index({ productID: 1, offerCode: 1 }, { unique: true });
 
-const Offer = mongoose.model('Offer', offerSchema);
+const Offer =  mongoose.models.Offer || mongoose.model('Offer', offerSchema);
 module.exports = Offer;

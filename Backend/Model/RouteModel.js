@@ -7,5 +7,5 @@ const routeSchema = new Schema({
   branchID: { type: Schema.Types.ObjectId, ref: 'Branch', required: true } // 1:M -> each route belongs to one branch
 }, { timestamps: true });
 
-const Route = mongoose.model('Route', routeSchema);
+const Route = mongoose.models.Route ||  mongoose.model('Route', routeSchema);
 module.exports = Route;

@@ -12,5 +12,5 @@ const truckRouteSchema = new Schema({
 // Ensure uniqueness (composite PK equivalent)
 truckRouteSchema.index({ truckID: 1, routeID: 1, date: 1, startTime: 1 }, { unique: true });
 
-const TruckRoute = mongoose.model('TruckRoute', truckRouteSchema);
+const TruckRoute = mongoose.models.TruckRoute || mongoose.model('TruckRoute', truckRouteSchema);
 module.exports = TruckRoute;
