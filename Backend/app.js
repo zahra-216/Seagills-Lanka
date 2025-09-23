@@ -27,6 +27,8 @@ app.get("/", (req, res) => {
 });
 
 // Routers
+const userRoutes = require("./Route/UserRoute");
+const productRoutes = require("./Route/ProductRoute");
 const truckRouter = require("./Route/TruckRoute");
 const branchRouter = require("./Route/BranchRoute");
 const routeRouter = require("./Route/RouteRoute");
