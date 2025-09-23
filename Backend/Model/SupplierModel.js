@@ -7,6 +7,6 @@ const supplierSchema = new Schema({
   websiteLink: { type: String }
 }, { timestamps: true });
 
-const Supplier = mongoose.model('Supplier', supplierSchema);
+const Supplier = mongoose.models.Supplier || mongoose.model('Supplier', supplierSchema);
 
 module.exports = Supplier;
