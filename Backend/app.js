@@ -7,15 +7,16 @@ const http = require("http");
 const socketio = require("socket.io");
 const path = require("path");
 
-const app = express(); // create express app instance
+// Models
+const Truck = require("./Model/TruckModel");
+
+const app = express();
 
 // Body parser middleware
 app.use(express.json());
-
-//middleware to parse URL-encoded data
 app.use(express.urlencoded({ extended: true }));
 
-// Create HTTP server and wrap app
+// Create HTTP server
 const server = http.createServer(app);
 
 // Setup socket.io
@@ -29,11 +30,13 @@ app.get("/", (req, res) => {
   res.render("index");
 });
 
+// ------------------------
 // Routers
-const truckRouter = require("./Route/TruckRoute");
+// ------------------------
+const truckRouter = require("./Route/TruckRoute");           // CRUD for trucks
+const truckRouteRouter = require("./Route/TruckRouteRoute"); // CRUD for truck-route assignments
 const branchRouter = require("./Route/BranchRoute");
 const routeRouter = require("./Route/RouteRoute");
-const truckRouteRouter = require("./Route/TruckRouteRoute");
 const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
 const supplierRoutes = require("./Route/SupplierRoute");
 const productRouter = require("./Route/ProductRoute");
@@ -44,12 +47,13 @@ const assignedTruckRouter = require("./Route/AssignedTruckRoute");
 const preorderRouter = require("./Route/PreorderRoute");
 const enrouteOrderRouter = require("./Route/EnrouteOrderRoute");
 const paymentRouter = require("./Route/PaymentRoute");
-const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
+const orsRoute = require("./Route/ORSRoute");
 
+// Mount routers
 app.use("/trucks", truckRouter);
+app.use("/truck-routes", truckRouteRouter);
 app.use("/branches", branchRouter);
 app.use("/routes", routeRouter);
-app.use("/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
 app.use("/api/products", productRouter);
@@ -58,31 +62,48 @@ app.use("/api/drivers", driverRouter);
 app.use("/api/daily-loadings", dailyLoadingRouter);
 app.use("/api/assigned-trucks", assignedTruckRouter);
 app.use("/api/preorders", preorderRouter);
-app.use("/api/route", orsRoute); // ORS route
+app.use("/api/route", orsRoute);
 
-// Track connected users
+// ------------------------
+// Socket.io: Truck location updates
+// ------------------------
 let connectedUsers = 0;
 
 io.on("connection", (socket) => {
   connectedUsers++;
-  console.log(`User connected: ${socket.id}`);
-  console.log(`Total users being tracked: ${connectedUsers}`);
+  console.log(`User connected: ${socket.id} | Total users: ${connectedUsers}`);
 
-  // Receive device location
-  socket.on("send-location", (data) => {
-    io.emit("receive-location", { id: socket.id, ...data });
+  // Receive truck location updates
+  socket.on("truck-location", async ({ truckID, lat, lon }) => {
+    try {
+      if (truckID) {
+        await Truck.findByIdAndUpdate(
+          truckID,
+          {
+            currentLocation: { type: "Point", coordinates: [lon, lat] },
+            status: "enroute",
+          },
+          { new: true, upsert: true }
+        );
+
+        io.emit("update-truck-location", { truckID, lat, lon });
+      }
+    } catch (err) {
+      console.error("Error updating truck location:", err);
+    }
   });
 
   // Handle disconnect
   socket.on("disconnect", () => {
     connectedUsers--;
-    console.log(`User disconnected: ${socket.id}`);
-    console.log(`Total users being tracked: ${connectedUsers}`);
+    console.log(`User disconnected: ${socket.id} | Total users: ${connectedUsers}`);
     io.emit("user-disconnected", socket.id);
   });
 });
 
-// MongoDB connect + start server
+// ------------------------
+// MongoDB connection & start server
+// ------------------------
 mongoose
   .connect(
     "mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka"
@@ -93,4 +114,4 @@ mongoose
       console.log("Server running on http://localhost:5000")
     );
   })
-  .catch((err) => console.log(err));
+  .catch((err) => console.error(err));
