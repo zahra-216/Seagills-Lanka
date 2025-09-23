@@ -2,6 +2,7 @@ const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { User, DeliveryCoordinator } = require("../Model/UserModel");
 const Branch = require("../Model/BranchModel");
+const mongoose = require("mongoose");
 
 // Register new user
 const registerUser = async (req, res, next) => {
@@ -38,6 +39,14 @@ const registerUser = async (req, res, next) => {
         .json({ success: false, message: "Invalid role selected." });
     }
 
+    // Prevent branchID for non-DeliveryCoordinators
+    if (role !== "DeliveryCoordinator" && branchID) {
+      return res.status(400).json({
+        success: false,
+        message: "Branch ID should not be provided for this user role.",
+      });
+    }
+
     // Check if user already exists
     const existingUser = await User.findOne({ username });
     if (existingUser) {
@@ -46,10 +55,13 @@ const registerUser = async (req, res, next) => {
         .json({ success: false, message: "Username already exists." });
     }
 
+    // Hash the password manually before creating the user document
+    const hashedPassword = await bcrypt.hash(password, 12);
+
     // Prepare user data for saving
     const userData = {
       username,
-      password, // Mongoose pre-save hook will hash this
+      password: hashedPassword,
       firstName,
       lastName,
       email,
@@ -66,12 +78,19 @@ const registerUser = async (req, res, next) => {
         });
       }
 
+      // Check if branchID is a valid ObjectId format
+      if (!mongoose.Types.ObjectId.isValid(branchID)) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Branch ID format.",
+        });
+      }
+
       // Check if the branch exists
       const branchExists = await Branch.findById(branchID);
       if (!branchExists) {
         return res.status(400).json({
-          success: false,
-          message: "Invalid Branch ID. No branch found with this ID.",
+          message: "No branch found with this ID.",
         });
       }
 
@@ -80,11 +99,36 @@ const registerUser = async (req, res, next) => {
       newUser = new User(userData);
     }
 
-    await newUser.save();
+    // Save the user using .save() to trigger timestamps
+    const savedUser = await newUser.save();
 
-    res
-      .status(201)
-      .json({ success: true, message: "User registered successfully." });
+    // Prepare response data (exclude password for security)
+    const userResponse = {
+      id: savedUser._id,
+      username: savedUser.username,
+      firstName: savedUser.firstName,
+      lastName: savedUser.lastName,
+      email: savedUser.email,
+      telephone: savedUser.telephone,
+      role: savedUser.role,
+      createdAt: savedUser.createdAt,
+      updatedAt: savedUser.updatedAt,
+    };
+
+    // Add branch info for DeliveryCoordinator
+    if (role === "DeliveryCoordinator") {
+      const branchInfo = await Branch.findById(savedUser.branchID).select(
+        "branchName branchAddress"
+      );
+      userResponse.branchID = savedUser.branchID;
+      userResponse.branchInfo = branchInfo;
+    }
+
+    res.status(201).json({
+      success: true,
+      message: "User registered successfully.",
+      user: userResponse,
+    });
   } catch (err) {
     next(err); // Pass error to global error handler
   }
