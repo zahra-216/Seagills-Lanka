@@ -37,6 +37,8 @@ const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
 const supplierRoutes = require("./Route/SupplierRoute");
 const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
 
+app.use("/api/users", userRoutes);
+app.use("/api/products", productRoutes);
 app.use("/trucks", truckRouter);
 app.use("/branches", branchRouter);
 app.use("/routes", routeRouter);
