@@ -7,13 +7,20 @@ const mongoose = require("mongoose"); // import mongoose for ObjectId validation
 // CREATE - Add new product
 const createProduct = async (req, res) => {
   try {
-    const { productName, productDescription, category, price } = req.body;
+    const {
+      productName,
+      productDescription,
+      category,
+      price,
+      weightInKg,
+      unit,
+    } = req.body;
 
     // Validation: Check required fields
-    if (!productName || !price) {
+    if (!productName || !price || !unit) {
       return res.status(400).json({
         success: false,
-        message: "Product name and price are required",
+        message: "Product name and price, and unit are required",
       });
     }
 
@@ -22,6 +29,14 @@ const createProduct = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Price must be a positive number",
+      });
+    }
+
+    // Validation: Check weightInKg if provided
+    if (weightInKg !== undefined && (isNaN(weightInKg) || weightInKg < 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Weight must be a non-negative number",
       });
     }
 
@@ -43,6 +58,8 @@ const createProduct = async (req, res) => {
       productDescription: productDescription ? productDescription.trim() : "",
       category: category ? category.trim() : "",
       price: parseFloat(price),
+      weightInKg: weightInKg ? parseFloat(weightInKg) : 0,
+      unit: unit.trim(),
     });
 
     const savedProduct = await newProduct.save();
@@ -109,6 +126,10 @@ const updateProduct = async (req, res) => {
         message: "Price must be a positive number",
       });
     }
+
+    if (weightInKg !== undefined)
+      updateData.weightInKg = parseFloat(weightInKg);
+    if (unit) updateData.unit = unit.trim();
 
     // Validation: Check if product name already exists (excluding current product)
     if (productName) {

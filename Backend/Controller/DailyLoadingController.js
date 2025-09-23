@@ -23,7 +23,7 @@ exports.createDailyLoading = async (req, res) => {
     }
 
     const loadingDate = new Date(date);
-    loadingDate.setHours(0, 0, 0, 0);
+    loadingDate.setUTCHours(0, 0, 0, 0);
 
     const existingLoading = await DailyLoading.findOne({
       truckID,
@@ -87,9 +87,19 @@ exports.createDailyLoading = async (req, res) => {
     }
 
     // 3. Process and add default stock items to the manifest
+    const validUnits = ["kg", "g", "nos", "pcs", "bunch"];
+
     const loadedStockItems = [];
     if (defaultStockItems && defaultStockItems.length > 0) {
       for (const item of defaultStockItems) {
+        // Validate unit
+        if (item.unit && !validUnits.includes(item.unit)) {
+          return res.status(400).json({
+            message: `Invalid unit '${
+              item.unit
+            }'. Valid units are: ${validUnits.join(", ")}`,
+          });
+        }
         const product = await Product.findById(item.productID);
         if (product) {
           if (product.weightInKg) {
@@ -98,6 +108,7 @@ exports.createDailyLoading = async (req, res) => {
           loadedStockItems.push({
             productID: item.productID,
             quantity: item.quantity,
+            unit: item.unit || "pcs", // Default to "pcs" if not provided
           });
         }
       }
