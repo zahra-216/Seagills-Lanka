@@ -30,7 +30,7 @@ const enrouteOrderSchema = new Schema(
     totalAmount: { type: Number, required: true, min: 0 },
     paymentMethod: {
       type: String,
-      enum: ["cash"],
+      enum: ["cash", "card"],
       default: "cash",
       required: true,
     },
@@ -39,10 +39,13 @@ const enrouteOrderSchema = new Schema(
       enum: ["pending", "delivered", "failed"],
       default: "pending",
     },
+    lastUpdated: { type: Date, default: Date.now },
   },
   { timestamps: true }
 );
 
-const EnrouteOrder = mongoose.models.EnrouteOrder || mongoose.model("EnrouteOrder", enrouteOrderSchema);
+const EnrouteOrder =
+  mongoose.models.EnrouteOrder ||
+  mongoose.model("EnrouteOrder", enrouteOrderSchema);
 
 module.exports = EnrouteOrder;
