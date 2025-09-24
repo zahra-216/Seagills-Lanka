@@ -5,11 +5,16 @@ const { User, DeliveryCoordinator } = require("../Model/UserModel");
 const Product = require("../Model/ProductModel");
 const mongoose = require("mongoose");
 
-// Create en-route order with cash payment and immediate 'delivered' status
+// Create en-route order with a specified payment method and a 'pending' status
 const createEnrouteOrder = async (req, res) => {
   try {
-    const { customerLocation, contactNum, deliveryCoordinatorID, products } =
-      req.body;
+    const {
+      customerLocation,
+      contactNum,
+      deliveryCoordinatorID,
+      products,
+      paymentMethod,
+    } = req.body;
 
     // 1. Validation: Check for required fields and user existence
     if (
@@ -17,11 +22,12 @@ const createEnrouteOrder = async (req, res) => {
       !contactNum ||
       !deliveryCoordinatorID ||
       !products ||
-      !products.length
+      !products.length ||
+      !paymentMethod
     ) {
       return res.status(400).json({
         message:
-          "Customer location, contact number, coordinator ID, and products are required",
+          "Customer location, contact number, coordinator ID, products, and payment method are required",
       });
     }
 
@@ -35,7 +41,7 @@ const createEnrouteOrder = async (req, res) => {
       });
     }
 
-    // 2. Product and Total Calculation
+    // 2. Product and Total Calculation with Unit Conversion
     const validatedProducts = [];
     let totalAmount = 0;
     let productCategory = null;
@@ -63,24 +69,34 @@ const createEnrouteOrder = async (req, res) => {
         });
       }
 
-      totalAmount += product.price * item.quantity;
+      // Perform unit conversion before calculation
+      let convertedQuantity = item.quantity;
+      if (product.unit === "kg" && item.unit === "g") {
+        convertedQuantity = item.quantity / 1000;
+      } else if (product.unit === "g" && item.unit === "kg") {
+        convertedQuantity = item.quantity * 1000;
+      }
+      // Add more unit conversion logic here if needed (e.g., pcs to nos)
+
+      totalAmount += product.price * convertedQuantity;
       validatedProducts.push({
         productID: product._id,
         quantity: item.quantity,
+        unit: item.unit,
         unitPrice: product.price,
-        unit: product.unit,
+        // The saved `unit` and `quantity` will be what the user provided
       });
     }
 
-    // 3. Create the En-route Order with immediate 'delivered' status
+    // 3. Create the En-route Order with 'pending' status
     const newEnrouteOrder = new EnrouteOrder({
       customerLocation: customerLocation.trim(),
       contactNum: contactNum.trim(),
       deliveryCoordinatorID,
       products: validatedProducts,
       totalAmount,
-      paymentMethod: "cash",
-      status: "delivered",
+      paymentMethod,
+      status: "pending", // Initial status is pending
       date: new Date(),
     });
 
@@ -92,7 +108,7 @@ const createEnrouteOrder = async (req, res) => {
       .populate("products.productID", "productName category price");
 
     res.status(201).json({
-      message: "En-route order created and delivered successfully",
+      message: "En-route order created successfully with pending payment",
       order: populatedOrder,
     });
   } catch (error) {

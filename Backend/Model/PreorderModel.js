@@ -17,6 +17,20 @@ const preorderSchema = new Schema(
       required: true,
     }, // FK -> User
     branchID: { type: Schema.Types.ObjectId, ref: "Branch", required: true }, // FK -> Branch
+    // Payment-related fields
+    paymentMethod: {
+      type: String,
+      enum: ["cash", "card"],
+      required: true,
+      default: "cash",
+    },
+    paymentStatus: {
+      type: String,
+      enum: ["Pending", "Completed", "Failed"],
+      required: true,
+      default: "Pending",
+    },
+    lastUpdated: { type: Date, default: Date.now },
   },
   { timestamps: true }
 );
@@ -45,9 +59,8 @@ const preorderProductSchema = new Schema(
 // Ensure uniqueness for combination
 preorderProductSchema.index({ preorderID: 1, productID: 1 }, { unique: true });
 
-const PreorderProduct = mongoose.models.PreorderProduct || mongoose.model(
-  "PreorderProduct",
-  preorderProductSchema
-);
+const PreorderProduct =
+  mongoose.models.PreorderProduct ||
+  mongoose.model("PreorderProduct", preorderProductSchema);
 
 module.exports = { Preorder, PreorderProduct };
