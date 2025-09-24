@@ -1,5 +1,6 @@
 const { Preorder } = require("../Model/PreorderModel");
 const EnrouteOrder = require("../Model/EnrouteOrderModel");
+const { DeliveryCoordinator } = require("../Model/UserModel");
 const mongoose = require("mongoose");
 
 // Update payment for a pre-order or en-route order
@@ -18,7 +19,16 @@ const updateOrderPayment = async (req, res) => {
       });
     }
 
-    // 2. Validation: Check if ID is valid
+    // 2. Validation: Check if coordinator is valid and exists
+    const coordinator = await DeliveryCoordinator.findById(coordinatorID);
+    if (!coordinator) {
+      return res.status(404).json({
+        success: false,
+        message: "Delivery Coordinator not found",
+      });
+    }
+
+    // 3. Validation: Check if order ID is valid
     if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
@@ -26,7 +36,7 @@ const updateOrderPayment = async (req, res) => {
       });
     }
 
-    // 3. Validation: Check valid payment status
+    // 4. Validation: Check for valid payment status
     const validStatuses = ["pending", "delivered", "failed"];
     if (!validStatuses.includes(paymentStatus)) {
       return res.status(400).json({
@@ -37,7 +47,7 @@ const updateOrderPayment = async (req, res) => {
       });
     }
 
-    // 4. Find and update the order based on its ID
+    // 5. Find and update the order
     let order = await Preorder.findById(id);
     if (!order) {
       order = await EnrouteOrder.findById(id);
@@ -50,7 +60,7 @@ const updateOrderPayment = async (req, res) => {
       });
     }
 
-    // 5. Validation: Check valid payment method if provided
+    // 6. Validation: Check for valid payment method if provided
     const validMethods = ["cash", "card"];
     if (paymentMethod && !validMethods.includes(paymentMethod)) {
       return res.status(400).json({
@@ -61,9 +71,15 @@ const updateOrderPayment = async (req, res) => {
       });
     }
 
-    // 6. Update the order fields
+    // 7. Update the order fields
     order.paymentStatus = paymentStatus;
-    order.lastUpdated = new Date(); // You'll need to add a `lastUpdated` field to your models
+    order.lastUpdated = new Date();
+
+    // Correctly update the 'status' field when payment is delivered
+    if (paymentStatus === "delivered") {
+      order.status = "delivered";
+    }
+
     if (paymentMethod) {
       order.paymentMethod = paymentMethod;
     }
