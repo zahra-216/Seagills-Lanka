@@ -17,6 +17,9 @@ function NavBar() {
         <li className="home-li">
           <Link to="/preorder" className="home-a"><h1>Preorder</h1></Link>
         </li>
+        <li className="home-li">
+          <Link to="/preorder" className="home-a"><h1>Cart</h1></Link>
+        </li>
       </ul>
     </div>
   );

@@ -24,9 +24,9 @@
 /* Links inside LI */
 .home-a {
   display: block;
-  background-color: #007bff;  /* Blue background */
+  background-color: #3793f5;  /* Blue background */
   color: white;               /* White text */
-  padding: 8px 16px;          /* Space inside the box */
+  padding: 6px 12px;          /* Space inside the box */
   border-radius: 5px;         /* Rounded corners */
   text-decoration: none;      /* Remove underline */
   cursor: pointer;
