@@ -9,7 +9,7 @@ const mongoose = require("mongoose");
 const STATUS_ENUM = ["loading", "completed", "departed"];
 
 // The main function to create the daily loading manifest
-exports.createDailyLoading = async (req, res) => {
+const createDailyLoading = async (req, res) => {
   try {
     const { truckID, coordinatorID, date, truckCategory, defaultStockItems } =
       req.body;
@@ -139,7 +139,7 @@ exports.createDailyLoading = async (req, res) => {
 };
 
 // GET all Daily Loadings
-exports.getAllDailyLoadings = async (req, res) => {
+const getAllDailyLoadings = async (req, res) => {
   try {
     const loadings = await DailyLoading.find()
       .populate("truckID")
@@ -156,7 +156,7 @@ exports.getAllDailyLoadings = async (req, res) => {
 };
 
 // GET Daily Loading by ID
-exports.getDailyLoadingById = async (req, res) => {
+const getDailyLoadingById = async (req, res) => {
   try {
     const loading = await DailyLoading.findById(req.params.id)
       .populate("truckID")
@@ -175,7 +175,7 @@ exports.getDailyLoadingById = async (req, res) => {
 };
 
 // UPDATE Daily Loading
-exports.updateDailyLoading = async (req, res) => {
+const updateDailyLoading = async (req, res) => {
   try {
     const { id } = req.params;
     const {
@@ -258,7 +258,7 @@ exports.updateDailyLoading = async (req, res) => {
 };
 
 // DELETE Daily Loading
-exports.deleteDailyLoading = async (req, res) => {
+const deleteDailyLoading = async (req, res) => {
   try {
     const loading = await DailyLoading.findByIdAndDelete(req.params.id);
     if (!loading)
@@ -270,7 +270,7 @@ exports.deleteDailyLoading = async (req, res) => {
 };
 
 // GET Loadings by Truck ID (all dates)
-exports.getLoadingsByTruckId = async (req, res) => {
+const getLoadingsByTruckId = async (req, res) => {
   try {
     const { truckId } = req.params;
     const truck = await Truck.findById(truckId);
@@ -304,7 +304,7 @@ exports.getLoadingsByTruckId = async (req, res) => {
 };
 
 // GET Today's Daily Loadings
-exports.getTodayLoadings = async (req, res) => {
+const getTodayLoadings = async (req, res) => {
   try {
     const today = new Date();
     const start = new Date(today);
@@ -345,7 +345,7 @@ exports.getTodayLoadings = async (req, res) => {
 };
 
 // GET Loadings by Coordinator ID (all dates)
-exports.getLoadingsByCoordinatorId = async (req, res) => {
+const getLoadingsByCoordinatorId = async (req, res) => {
   try {
     const { coordinatorId } = req.params;
     const coordinator = await DeliveryCoordinator.findById(coordinatorId);
@@ -379,7 +379,7 @@ exports.getLoadingsByCoordinatorId = async (req, res) => {
 };
 
 // GET Loadings by Date
-exports.getLoadingsByDate = async (req, res) => {
+const getLoadingsByDate = async (req, res) => {
   try {
     const { date } = req.params;
     if (!date) return res.status(400).json({ message: "Date is required" });
@@ -415,4 +415,16 @@ exports.getLoadingsByDate = async (req, res) => {
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
+};
+
+module.exports = {
+  createDailyLoading,
+  getAllDailyLoadings,
+  getDailyLoadingById,
+  updateDailyLoading,
+  deleteDailyLoading,
+  getLoadingsByTruckId,
+  getTodayLoadings,
+  getLoadingsByCoordinatorId,
+  getLoadingsByDate,
 };

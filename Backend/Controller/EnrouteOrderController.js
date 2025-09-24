@@ -103,6 +103,41 @@ const createEnrouteOrder = async (req, res) => {
   }
 };
 
+// Get all en-route orders
+const getAllEnrouteOrders = async (req, res) => {
+  try {
+    const { date, coordinatorId, status } = req.query;
+
+    const filter = {};
+    if (coordinatorId) filter.deliveryCoordinatorID = coordinatorId;
+    if (status) filter.status = status;
+    if (date) {
+      const startOfDay = new Date(date);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(date);
+      endOfDay.setHours(23, 59, 59, 999);
+      filter.date = { $gte: startOfDay, $lte: endOfDay };
+    }
+
+    const orders = await EnrouteOrder.find(filter)
+      .populate("deliveryCoordinatorID", "firstName lastName username")
+      .populate("products.productID", "productName category price unit")
+      .sort({ date: -1 });
+
+    res.status(200).json({
+      message: "En-route orders retrieved successfully",
+      count: orders.length,
+      filters: { date, coordinatorId, status },
+      orders,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Error retrieving en-route orders",
+      error: error.message,
+    });
+  }
+};
+
 // Get en-route orders by coordinator
 const getEnrouteOrdersByCoordinator = async (req, res) => {
   try {
@@ -278,41 +313,6 @@ const updateEnrouteOrder = async (req, res) => {
     res
       .status(500)
       .json({ message: "Error updating en-route order", error: error.message });
-  }
-};
-
-// Get all en-route orders
-const getAllEnrouteOrders = async (req, res) => {
-  try {
-    const { date, coordinatorId, status } = req.query;
-
-    const filter = {};
-    if (coordinatorId) filter.deliveryCoordinatorID = coordinatorId;
-    if (status) filter.status = status;
-    if (date) {
-      const startOfDay = new Date(date);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(date);
-      endOfDay.setHours(23, 59, 59, 999);
-      filter.date = { $gte: startOfDay, $lte: endOfDay };
-    }
-
-    const orders = await EnrouteOrder.find(filter)
-      .populate("deliveryCoordinatorID", "firstName lastName username")
-      .populate("products.productID", "productName category price unit")
-      .sort({ date: -1 });
-
-    res.status(200).json({
-      message: "En-route orders retrieved successfully",
-      count: orders.length,
-      filters: { date, coordinatorId, status },
-      orders,
-    });
-  } catch (error) {
-    res.status(500).json({
-      message: "Error retrieving en-route orders",
-      error: error.message,
-    });
   }
 };
 
