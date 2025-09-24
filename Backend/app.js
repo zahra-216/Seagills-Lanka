@@ -62,6 +62,8 @@ app.use("/api/drivers", driverRouter);
 app.use("/api/daily-loadings", dailyLoadingRouter);
 app.use("/api/assigned-trucks", assignedTruckRouter);
 app.use("/api/preorders", preorderRouter);
+app.use("/api/enroute-orders", enrouteOrderRouter);
+app.use("/api/payments", paymentRouter);
 app.use("/api/route", orsRoute); // ORS route
 
 // Track connected users
