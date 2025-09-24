@@ -67,14 +67,11 @@ app.use("/api/route", orsRoute);
 // ------------------------
 // Socket.io: Truck location updates
 // ------------------------
-let connectedUsers = 0;
-
 io.on("connection", (socket) => {
-  connectedUsers++;
-  console.log(`User connected: ${socket.id} | Total users: ${connectedUsers}`);
+  console.log(`User connected: ${socket.id}`);
 
   // Receive truck location updates
-  socket.on("truck-location", async ({ truckID, lat, lon }) => {
+  socket.on("send-location", async ({ truckID, lat, lon }) => {
     try {
       if (truckID) {
         await Truck.findByIdAndUpdate(
@@ -86,6 +83,7 @@ io.on("connection", (socket) => {
           { new: true, upsert: true }
         );
 
+        // Send updated location to all clients
         io.emit("update-truck-location", { truckID, lat, lon });
       }
     } catch (err) {
@@ -95,8 +93,7 @@ io.on("connection", (socket) => {
 
   // Handle disconnect
   socket.on("disconnect", () => {
-    connectedUsers--;
-    console.log(`User disconnected: ${socket.id} | Total users: ${connectedUsers}`);
+    console.log(`User disconnected: ${socket.id}`);
     io.emit("user-disconnected", socket.id);
   });
 });

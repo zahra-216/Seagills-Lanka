@@ -14,7 +14,8 @@ const branchSchema = new Schema({
     },
     coordinates: {
       type: [Number], // [longitude, latitude]
-      required: true
+      required: true,
+      default: [0, 0] // fallback
     }
   }
 }, { timestamps: true });
