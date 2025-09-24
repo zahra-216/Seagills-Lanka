@@ -18,5 +18,5 @@ const manageProductStockSchema = new Schema({
 // Unique combo for ternary relationship
 manageProductStockSchema.index({ productID: 1, branchID: 1, stockManagerID: 1 }, { unique: true });
 
-const ManageProductStock = mongoose.model('ManageProductStock', manageProductStockSchema);
+const ManageProductStock = mongoose.models.ManageProductStock ||  mongoose.model('ManageProductStock', manageProductStockSchema);
 module.exports = ManageProductStock;

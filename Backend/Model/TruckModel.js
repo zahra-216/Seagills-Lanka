@@ -6,5 +6,5 @@ const truckSchema = new Schema({
   colour: { type: String }
 }, { timestamps: true });
 
-const Truck = mongoose.model('Truck', truckSchema);
+const Truck = mongoose.models.Truck || mongoose.model('Truck', truckSchema);
 module.exports = Truck;

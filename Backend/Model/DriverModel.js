@@ -6,5 +6,5 @@ const driverSchema = new Schema({
   driverTelephone: { type: String, required: true, unique: true }
 }, { timestamps: true });
 
-const Driver = mongoose.model('Driver', driverSchema);
+const Driver = mongoose.models.Driver || mongoose.model('Driver', driverSchema);
 module.exports = Driver;

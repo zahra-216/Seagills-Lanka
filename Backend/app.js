@@ -12,6 +12,9 @@ const app = express(); // create express app instance
 // Body parser middleware
 app.use(express.json());
 
+//middleware to parse URL-encoded data
+app.use(express.urlencoded({ extended: true }));
+
 // Create HTTP server and wrap app
 const server = http.createServer(app);
 
@@ -35,6 +38,14 @@ const routeRouter = require("./Route/RouteRoute");
 const truckRouteRouter = require("./Route/TruckRouteRoute");
 const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
 const supplierRoutes = require("./Route/SupplierRoute");
+const productRouter = require("./Route/ProductRoute");
+const userRouter = require("./Route/UserRoute");
+const driverRouter = require("./Route/DriverRoute");
+const dailyLoadingRouter = require("./Route/DailyLoadingRoute");
+const assignedTruckRouter = require("./Route/AssignedTruckRoute");
+const preorderRouter = require("./Route/PreorderRoute");
+const enrouteOrderRouter = require("./Route/EnrouteOrderRoute");
+const paymentRouter = require("./Route/PaymentRoute");
 const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
 
 app.use("/api/users", userRoutes);
@@ -45,6 +56,12 @@ app.use("/routes", routeRouter);
 app.use("/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
+app.use("/api/products", productRouter);
+app.use("/api/users", userRouter);
+app.use("/api/drivers", driverRouter);
+app.use("/api/daily-loadings", dailyLoadingRouter);
+app.use("/api/assigned-trucks", assignedTruckRouter);
+app.use("/api/preorders", preorderRouter);
 app.use("/api/route", orsRoute); // ORS route
 
 // Track connected users

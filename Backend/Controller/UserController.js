@@ -1,61 +1,116 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-const { User } = require("../Model/UserModel");
+const { User, DeliveryCoordinator } = require("../Model/UserModel");
+const Branch = require("../Model/BranchModel");
 
-// ---------------------------
 // Register new user
-// ---------------------------
-const registerUser = async (req, res) => {
+const registerUser = async (req, res, next) => {
   try {
-    const { username, password, firstName, lastName, email, telephone, role, branchID } = req.body;
+    const {
+      username,
+      password,
+      firstName,
+      lastName,
+      email,
+      telephone,
+      role,
+      branchID,
+    } = req.body;
+
+    // Validate required fields
+    if (!username || !password || !role) {
+      return res.status(400).json({
+        success: false,
+        message: "Username, password, and role are required.",
+      });
+    }
 
     // Validate role
-    const roles = ['Admin', 'RegisteredCustomer', 'StockManager', 'DeliveryCoordinator'];
-    if (!roles.includes(role)) {
-      return res.status(400).json({ error: "Invalid role selected" });
+    const validRoles = [
+      "Admin",
+      "RegisteredCustomer",
+      "StockManager",
+      "DeliveryCoordinator",
+    ];
+    if (!validRoles.includes(role)) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid role selected." });
     }
 
     // Check if user already exists
     const existingUser = await User.findOne({ username });
-    if (existingUser) return res.status(400).json({ error: "Username already exists" });
+    if (existingUser) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Username already exists." });
+    }
 
-    // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10);
+    // Prepare user data for saving
+    const userData = {
+      username,
+      password, // Mongoose pre-save hook will hash this
+      firstName,
+      lastName,
+      email,
+      telephone,
+      role,
+    };
 
-    // Create user
-    const userData = { username, password: hashedPassword, firstName, lastName, email, telephone, role };
-    if (role === "DeliveryCoordinator") userData.branchID = branchID;
+    let newUser;
+    if (role === "DeliveryCoordinator") {
+      if (!branchID) {
+        return res.status(400).json({
+          success: false,
+          message: "Branch ID is required for delivery coordinators.",
+        });
+      }
 
-    const newUser = new User(userData);
+      // Check if the branch exists
+      const branchExists = await Branch.findById(branchID);
+      if (!branchExists) {
+        return res.status(400).json({
+          success: false,
+          message: "Invalid Branch ID. No branch found with this ID.",
+        });
+      }
+
+      newUser = new DeliveryCoordinator({ ...userData, branchID });
+    } else {
+      newUser = new User(userData);
+    }
+
     await newUser.save();
 
-    res.status(201).json({ message: "User registered successfully" });
+    res
+      .status(201)
+      .json({ success: true, message: "User registered successfully." });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Registration failed" });
+    next(err); // Pass error to global error handler
   }
 };
 
-// ---------------------------
 // Login existing user
-// ---------------------------
-const loginUser = async (req, res) => {
+const loginUser = async (req, res, next) => {
   try {
-    const { username, password, role } = req.body;
+    const { username, password } = req.body;
 
-    // Validate role
-    const roles = ['Admin', 'RegisteredCustomer', 'StockManager', 'DeliveryCoordinator'];
-    if (!roles.includes(role)) {
-      return res.status(400).json({ error: "Invalid role selected" });
+    // Find user by username
+    const user = await User.findOne({ username });
+    if (!user) {
+      // Use a generic message for security
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid username or password." });
     }
-
-    // Find user by username and role
-    const user = await User.findOne({ username, role });
-    if (!user) return res.status(400).json({ error: "User not found with this role" });
 
     // Compare password
     const validPassword = await bcrypt.compare(password, user.password);
-    if (!validPassword) return res.status(400).json({ error: "Invalid password" });
+    if (!validPassword) {
+      return res
+        .status(400)
+        .json({ success: false, message: "Invalid username or password." });
+    }
 
     // Generate JWT
     const token = jwt.sign(
@@ -64,19 +119,138 @@ const loginUser = async (req, res) => {
       { expiresIn: "1h" }
     );
 
-    res.json({ 
-      message: "Login successful",
+    res.json({
+      success: true,
+      message: "Login successful.",
       token,
       user: {
         id: user._id,
         username: user.username,
-        role: user.role
-      }
+        role: user.role,
+      },
     });
   } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: "Login failed" });
+    next(err); // Pass error to global error handler
   }
 };
 
-module.exports = { registerUser, loginUser };
+// Helper functions for truck logistics system
+
+// Get all delivery coordinators (for assignment dropdown)
+const getAllDeliveryCoordinators = async (req, res) => {
+  try {
+    const coordinators = await DeliveryCoordinator.find()
+      .select("firstName lastName username email telephone branchID")
+      .populate("branchID", "branchName");
+
+    res.status(200).json({
+      message: "Delivery coordinators retrieved successfully",
+      count: coordinators.length,
+      coordinators,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Error retrieving delivery coordinators",
+      error: error.message,
+    });
+  }
+};
+
+// Get delivery coordinator by ID (for specific coordinator details)
+const getDeliveryCoordinatorById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const coordinator = await DeliveryCoordinator.findById(id)
+      .select("firstName lastName username email telephone branchID")
+      .populate("branchID", "branchName");
+
+    if (!coordinator) {
+      return res.status(404).json({
+        message: "Delivery coordinator not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "Delivery coordinator retrieved successfully",
+      coordinator,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Error retrieving delivery coordinator",
+      error: error.message,
+    });
+  }
+};
+
+// Get all users by role (generic function)
+const getUsersByRole = async (req, res) => {
+  try {
+    const { role } = req.params;
+
+    // Validate role
+    const validRoles = [
+      "Admin",
+      "RegisteredCustomer",
+      "StockManager",
+      "DeliveryCoordinator",
+    ];
+    if (!validRoles.includes(role)) {
+      return res.status(400).json({
+        message: "Invalid role. Valid roles: " + validRoles.join(", "),
+      });
+    }
+
+    const users = await User.find({ role }).select(
+      "firstName lastName username email telephone role"
+    );
+
+    res.status(200).json({
+      message: `${role}s retrieved successfully`,
+      role,
+      count: users.length,
+      users,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Error retrieving users by role",
+      error: error.message,
+    });
+  }
+};
+
+// Get user by ID (generic function)
+const getUserById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const user = await User.findById(id).select(
+      "firstName lastName username email telephone role"
+    );
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found",
+      });
+    }
+
+    res.status(200).json({
+      message: "User retrieved successfully",
+      user,
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Error retrieving user",
+      error: error.message,
+    });
+  }
+};
+
+module.exports = {
+  registerUser,
+  loginUser,
+  getUsersByRole,
+  getUserById,
+  getAllDeliveryCoordinators,
+  getDeliveryCoordinatorById,
+};
