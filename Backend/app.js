@@ -30,6 +30,8 @@ app.get("/", (req, res) => {
 });
 
 // Routers
+const userRoutes = require("./Route/UserRoute");
+const productRoutes = require("./Route/ProductRoute");
 const truckRouter = require("./Route/TruckRoute");
 const branchRouter = require("./Route/BranchRoute");
 const routeRouter = require("./Route/RouteRoute");
@@ -46,6 +48,8 @@ const enrouteOrderRouter = require("./Route/EnrouteOrderRoute");
 const paymentRouter = require("./Route/PaymentRoute");
 const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
 
+app.use("/api/users", userRoutes);
+app.use("/api/products", productRoutes);
 app.use("/trucks", truckRouter);
 app.use("/branches", branchRouter);
 app.use("/routes", routeRouter);
