@@ -1,10 +1,8 @@
-// backend/Model/Truck.js
 const mongoose = require("mongoose");
 
 const truckSchema = new mongoose.Schema({
   truckNumber: { type: String, required: true, unique: true }, // truck identifier
-  colour: { type: String }, // optional, if you want to store color
-  driver: { type: mongoose.Schema.Types.ObjectId, ref: "Driver" }, // optional driver
+  colour: { type: String }, // optional color
   branchID: { type: mongoose.Schema.Types.ObjectId, ref: "Branch" }, // optional default branch
   currentLocation: {
     type: { type: String, enum: ["Point"], default: "Point" },
@@ -16,4 +14,6 @@ const truckSchema = new mongoose.Schema({
 // Geospatial index for location queries
 truckSchema.index({ currentLocation: "2dsphere" });
 
-module.exports = mongoose.model("Truck", truckSchema);
+// Safe model creation
+const Truck = mongoose.models.Truck || mongoose.model("Truck", truckSchema);
+module.exports = Truck;
