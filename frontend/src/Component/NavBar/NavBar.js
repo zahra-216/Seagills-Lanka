@@ -1,20 +1,25 @@
-import React from 'react';
-import './NavBar.css';
+import React from "react";
+import { Link } from "react-router-dom";
+import "./NavBar.css";
 
 
 function NavBar() {
   return (
     <div>
-      <h1 className="nav-title">Seagills Lanka Delivery System</h1>
-      <ul className="nav-list">
-        <li className="nav-item">Home</li>
-        <li className="nav-item">About</li>
-        <li className="nav-item">Products</li>
-        <li className="nav-item">Contact</li>
-        <li className="nav-item">Login</li>
+      <h1 className="home-title">Seagills Lanka Delivery System</h1>
+      <ul className="home-ul">
+        <li className="home-li">
+          <Link to="/" className="home-a"><h1>Home</h1></Link>
+        </li>
+        <li className="home-li">
+          <Link to="/login" className="home-a"><h1>Login</h1></Link>
+        </li>
+        <li className="home-li">
+          <Link to="/preorder" className="home-a"><h1>Preorder</h1></Link>
+        </li>
       </ul>
     </div>
-  )
+  );
 }
 
-export default NavBar
+export default NavBar;
