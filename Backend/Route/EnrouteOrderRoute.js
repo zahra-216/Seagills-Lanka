@@ -1,61 +1,72 @@
 const express = require('express');
 const router = express.Router();
 const {
-  createEnrouteOrder,
+  // Sprint 1 functions (these should work)
+  createEnrouteStopRequest,
   updateDeliveryNote,
   getAllEnrouteOrders,
   getEnrouteOrderById,
-  addProductsToOrder,
-
-
-  // Sprint 2 functions
-  getPendingRequestsForCoordinator,
   acceptStopRequest,
   rejectStopRequest,
   getRequestStatus,
-  getAllRequestsWithStatus
+  generateBillAfterDelivery,
+  
+  // Should Have features
+  generateEnrouteSummaryReport,
+  
+  // Must Have - Size L
+  getPendingRequestsForCoordinator,
+  
+  // Utility functions
 } = require('../Controller/EnrouteOrderController');
 
-// Route for customer to send on-route stop request (User Story 1)
-// POST /api/enroute-orders - Create new on-route stop request
-router.post('/', createEnrouteOrder);
+// ============= SPRINT 1 =============
 
-// Route for customer to add/update delivery note (User Story 2)
-// PUT /api/enroute-orders/:orderId/note - Update delivery instructions
+// User Story 1: Customer sends on-route stop request 
+// POST /api/enroute-orders
+router.post('/', createEnrouteStopRequest);
+
+// User Story 2: Customer adds short note with request
+// PUT /api/enroute-orders/:orderId/note
 router.put('/:orderId/note', updateDeliveryNote);
 
-// Additional useful routes for the system
+// ============= SPRINT 2 =============
 
-// GET /api/enroute-orders - Get all enroute orders
-router.get('/', getAllEnrouteOrders);
-
-// GET /api/enroute-orders/:orderId - Get specific enroute order with products
-router.get('/:orderId', getEnrouteOrderById);
-
-// PUT /api/enroute-orders/:orderId/products - Add products to existing order
-router.put('/:orderId/products', addProductsToOrder);
-
-
-
-// ===== SPRINT 2 ROUTES =====
-
-// User Story 1: "As a coordinator, I want to be instantly notified of stop requests"
-// GET /api/enroute-orders/coordinator/:coordinatorId/pending - Get pending requests for coordinator
-router.get('/coordinator/:coordinatorId/pending', getPendingRequestsForCoordinator);
-
-// User Story 2: "As a coordinator, I want to accept or reject stop requests"
-// PUT /api/enroute-orders/:orderId/accept - Accept a stop request
+// User Story 3: Coordinator accepts stop requests
+// PUT /api/enroute-orders/:orderId/accept
 router.put('/:orderId/accept', acceptStopRequest);
 
-// PUT /api/enroute-orders/:orderId/reject - Reject a stop request
+// User Story 3: Coordinator rejects stop requests  
+// PUT /api/enroute-orders/:orderId/reject
 router.put('/:orderId/reject', rejectStopRequest);
 
-// User Story 3: "As a customer, I want to know if my request is accepted or rejected"
-// GET /api/enroute-orders/:orderId/status - Get request status for customer
+// User Story 4: Coordinator is instantly notified of stop requests
+// GET /api/enroute-orders/coordinator/:coordinatorId/notifications
+router.get('/coordinator/:coordinatorId/notifications', getPendingRequestsForCoordinator);
+
+// User Story 5: Customer knows if request is accepted or rejected
+// GET /api/enroute-orders/:orderId/status
 router.get('/:orderId/status', getRequestStatus);
 
-// Additional Sprint 2 route for dashboard/admin view
-// GET /api/enroute-orders/status/all - Get all requests with status filtering
-router.get('/status/all', getAllRequestsWithStatus);
+// ============= SPRINT 3 =============
+
+// User Story 6: Coordinator uses existing POS system for better payment service
+// User Story 7: Customer receives bill after delivery
+// POST /api/enroute-orders/:orderId/generate-bill
+router.post('/:orderId/generate-bill', generateBillAfterDelivery);
+
+// User Story 8: Admin generates summary report of enroute orders
+// GET /api/enroute-orders/reports/summary
+router.get('/reports/summary', generateEnrouteSummaryReport);
+
+// ============= UTILITY ROUTES =============
+
+// Get all enroute orders (admin/coordinator view)
+// GET /api/enroute-orders
+router.get('/', getAllEnrouteOrders);
+
+// Get specific order details
+// GET /api/enroute-orders/:orderId
+router.get('/:orderId', getEnrouteOrderById);
 
 module.exports = router;
