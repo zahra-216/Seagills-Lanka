@@ -9,6 +9,10 @@ const path = require("path");
 
 const app = express(); // create express app instance
 
+const cors = require('cors');
+app.use(cors());
+
+
 // Body parser middleware
 app.use(express.json());
 
