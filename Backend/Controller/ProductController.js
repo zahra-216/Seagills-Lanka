@@ -143,6 +143,7 @@ const updateProduct = async (req, res) => {
       price,
       weightInKg,
       unit,
+      productImage,
     } = req.body;
 
     const updateData = {};
@@ -201,6 +202,8 @@ const updateProduct = async (req, res) => {
     if (weightInKg !== undefined)
       updateData.weightInKg = parseFloat(weightInKg);
     if (unit) updateData.unit = unit.trim().toLowerCase();
+    if (productImage !== undefined) updateData.productImage = productImage;
+
 
     // Update the product
     const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
