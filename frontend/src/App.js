@@ -3,8 +3,9 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import './App.css';
 import Home from "./Component/Home/Home";
 import Login from "./Component/Login/Login";
-import Preorder from "./Component/Preorder/Preorder";
 import Register from "./Component/Register/Register";
+import Preorder from "./Component/Preorder/Preorder";
+import Products from "./Component/Products/Products";
 
 
 function App() {
@@ -14,11 +15,14 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />  
           <Route path="/preorder" element={<Preorder />} />
+          <Route path="/Products" element={<Products />} />  
+          
+
+           
           {/* Redirect unknown paths to Home */}
           <Route path="*" element={<Navigate to="/" />} />
-
-            <Route path="/register" element={<Register />} />  
 
         </Routes>
       </React.Fragment>

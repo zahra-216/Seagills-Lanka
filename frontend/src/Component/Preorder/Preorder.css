@@ -1,0 +1,88 @@
+/* Preorder.css 
+
+#0097b2 blue*/
+
+.preorder-container {
+  max-width: 900px;
+  margin: 20px auto;
+  padding: 20px;
+  background-color: #fdfdfd;
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+  font-family: Arial, sans-serif;
+}
+
+.preorder-container h1 {
+  text-align: center;
+  color: #333;
+  margin-bottom: 20px;
+}
+
+.preorder-container h2 {
+  color: #555;
+  margin-top: 30px;
+  margin-bottom: 15px;
+  border-bottom: 2px solid #eee;
+  padding-bottom: 5px;
+}
+
+.preorder-container input[type="text"] {
+  padding: 8px 12px;
+  margin: 5px 10px 10px 0;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  width: 250px;
+  box-sizing: border-box;
+}
+
+.preorder-container button {
+  padding: 8px 15px;
+  margin: 5px 5px 10px 0;
+  border: none;
+  border-radius: 6px;
+  background-color: #4CAF50;
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
+  transition: all 0.2s ease-in-out;
+}
+
+.preorder-container button:hover {
+  background-color: #45a049;
+}
+
+.preorder-container ul {
+  list-style-type: none;
+  padding-left: 0;
+}
+
+.preorder-container ul li {
+  background-color: #f7f7f7;
+  margin-bottom: 10px;
+  padding: 12px;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+}
+
+.preorder-container ul li p {
+  margin: 5px 0;
+}
+
+.preorder-container ul li button {
+  font-size: 0.85rem;
+}
+
+.preorder-container div h2 {
+  margin-top: 20px;
+}
+
+@media screen and (max-width: 600px) {
+  .preorder-container input[type="text"] {
+    width: 100%;
+  }
+
+  .preorder-container button {
+    width: 100%;
+    margin-bottom: 10px;
+  }
+}

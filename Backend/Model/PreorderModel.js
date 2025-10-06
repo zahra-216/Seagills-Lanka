@@ -30,6 +30,9 @@ const preorderSchema = new Schema(
       required: true,
       default: "Pending",
     },
+
+    address: { type: String, required: true },
+
     lastUpdated: { type: Date, default: Date.now },
   },
   { timestamps: true }

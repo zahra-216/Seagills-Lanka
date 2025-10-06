@@ -1,0 +1,42 @@
+import React, { useEffect, useState } from "react";
+import ProductCard from "./productCard";
+import "./Products.css";
+import { useLocation } from "react-router-dom"; 
+
+function Products() {
+  const [products, setProducts] = useState([]);
+  const location = useLocation();
+
+  // Read the category from the URL query string
+  const params = new URLSearchParams(location.search);
+  const selectedCategory = params.get("category");
+
+  useEffect(() => {
+    fetch("http://localhost:5000/api/products") 
+      .then((res) => res.json())
+      .then(data => setProducts(data))
+      .catch((err) => console.error("Fetch products error:", err));
+  }, []);
+
+  // Filter products based on URL query
+  const shownProducts = selectedCategory
+    ? products.filter(p => p.category && p.category.toLowerCase() === selectedCategory.toLowerCase())
+    : products;
+
+  return (
+    <div className="products-container">
+      <div className="products-row">
+        {shownProducts.map((product) => (
+          <ProductCard
+            key={product._id}
+            name={product.productName}
+            price={product.displayPrice}
+            imgSrc={product.productImage}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export default Products;

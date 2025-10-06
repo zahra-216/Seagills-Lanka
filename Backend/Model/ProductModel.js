@@ -13,6 +13,7 @@ const productSchema = new Schema(
       required: true,
       enum: ["kg", "g", "nos", "pcs", "bunch"],
     },
+    productImage: { type: String },
   },
   { timestamps: true }
 );

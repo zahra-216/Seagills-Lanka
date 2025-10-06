@@ -335,13 +335,20 @@ const getPreorderById = async (req, res) => {
 // Create new preorder
 const createPreorder = async (req, res) => {
   try {
-    const { registeredCustomerID, branchID, products, orderDate } = req.body;
+    const { registeredCustomerID, address, products, orderDate } = req.body;
 
-    if (!registeredCustomerID || !branchID || !products || !products.length) {
+    if (!registeredCustomerID || !products || !products.length) {
       return res.status(400).json({
-        message: "Customer ID, branch ID, and products are required",
+        message: "Customer ID and products are required",
       });
     }
+
+    if (!address || address.trim() === "") {
+      return res.status(400).json({
+        message: "Delivery address is required",
+      });
+    }
+    const branchID = await findNearestBranch(address);
 
     const customer = await RegisteredCustomer.findById(registeredCustomerID);
     if (!customer) {

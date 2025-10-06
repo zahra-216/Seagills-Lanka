@@ -1,38 +1,73 @@
-/* NavBar.css */
+.navbar {
+  position: fixed;             
+  top: 0;
+  left: 0;
+  width: 100vw;  
+  height: 80px;               
+  z-index: 1000;                /* Always above other content */
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: white;
+  padding: 0px 20px;
+  border-bottom: 2px solid #48f0bd;
+  box-shadow: 0 2px 8px #48f0bd; /* optional subtle shadow */
+}
 
-/* Title */
-.home-title {
-  font-size: 24px;
+
+body {
+  padding-top: 80px;   
+}        
+
+.navbar-left {
+  display: flex;
+  align-items: center;
+}
+
+.navbar-logo {
+  width: 180px;
+  height: 80px;
+  margin-right: 8px;
+}
+
+.navbar-center {
+  display: flex;
+  gap: 25px;
+}
+
+.navbar-link {
+  color: #37babe;
   font-weight: bold;
-  margin-bottom: 10px;
-}
-
-/* UL container */
-.home-ul {
-  list-style: none;   /* Remove bullets */
-  display: flex;      /* Horizontal layout */
-  gap: 10px;          /* Space between items */
-  padding: 0;
-  margin: 0;
-}
-
-/* LI items */
-.home-li {
-  text-align: center;
-}
-
-/* Links inside LI */
-.home-a {
-  display: block;
-  background-color: #3793f5;  /* Blue background */
-  color: white;               /* White text */
-  padding: 6px 12px;          /* Space inside the box */
-  border-radius: 5px;         /* Rounded corners */
-  text-decoration: none;      /* Remove underline */
-  cursor: pointer;
+  text-decoration: none;
+  font-size: 18px;
+  padding: 6px 12px;
+  border-radius: 8px;
   transition: background-color 0.3s;
 }
 
-.home-a:hover {
-  background-color: #0056b3;  /* Darker blue on hover */
+.navbar-link:hover {
+  background-color: #0097b2;
+  color: #fff;
+}
+
+.navbar-right {
+  display: flex;
+  gap: 12px;
+  padding-right: 50px;
+}
+
+.navbar-btn {
+  border: 1px solid #4799f1;
+  background: #fff;
+  border-radius: 8px;
+  padding: 5px 18px;
+  color: #3793f5;
+  font-weight: 500;
+  text-decoration: none;
+  transition: background-color 0.3s, color 0.3s;
+}
+
+.navbar-btn:hover {
+  background: rgb(79, 152, 230);
+  color: #fff;
 }
