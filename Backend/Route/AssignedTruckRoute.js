@@ -2,33 +2,28 @@ const express = require("express");
 const router = express.Router();
 const assignedTruckController = require("../Controller/AssignedTruckController");
 
-// USER STORY 1: Admin assigns trucks to delivery coordinators
-
-// Create new truck assignment
-// POST /api/assigned-trucks
+// Assign truck
 router.post("/", assignedTruckController.assignTruck);
 
-// Get all truck assignments
-// GET /api/assigned-trucks
-router.get("/", assignedTruckController.getAllAssignments);
+// Get all assignments
+router.get("/", assignedTruckController.getAllAssignments); // <-- make sure getAllAssignments exists in controller
 
-// Get assignments by delivery coordinator ID
-// GET /api/assigned-trucks/coordinator/64f5b2c9e4b0123456789abc
-router.get(
-  "/coordinator/:coordinatorId",
-  assignedTruckController.getAssignmentsByCoordinator
-);
+// Get assignments by coordinator
+router.get("/coordinator/:coordinatorId", assignedTruckController.getAssignmentsByCoordinator); // must exist
 
 // Get assignments by date
-// GET /api/assigned-trucks/date/2024-09-19
-router.get("/date/:date", assignedTruckController.getAssignmentsByDate);
+router.get("/date/:date", assignedTruckController.getAssignmentsByDate); // must exist
 
-// Update truck assignment by ID
-// PUT /api/assigned-trucks/64f5b2c9e4b0123456789abc
-router.put("/:id", assignedTruckController.updateAssignment);
+// ✅ Get driver's assigned truck for today
+router.get("/driver/:driverID", assignedTruckController.getDriverTruck);
 
-// Delete truck assignment by ID
-// DELETE /api/assigned-trucks/64f5b2c9e4b0123456789abc
+// ✅ Get all trucks
+router.get("/trucks", assignedTruckController.getAllTrucks);
+
+// Update assignment
+router.put("/:id", assignedTruckController.updateAssignment); // must exist
+
+// Delete assignment
 router.delete("/:id", assignedTruckController.deleteAssignment);
 
 module.exports = router;

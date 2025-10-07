@@ -1,6 +1,5 @@
 const express = require("express");
 const router = express.Router();
-
 const {
   createRoute,
   getRouteById,
@@ -12,7 +11,7 @@ const {
 // CREATE a new route
 router.post("/", createRoute);
 
-// READ all routes
+// READ all routes (optionally filtered by branchID)
 router.get("/", getAllRoutes);
 
 // READ a single route by ID

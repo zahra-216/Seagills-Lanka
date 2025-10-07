@@ -3,7 +3,7 @@ const Route = require("../Model/RouteModel");
 // CREATE: Insert a new route
 const createRoute = async (req, res, next) => {
   try {
-    const { start, end, branchID } = req.body; // only allow these fields
+    const { start, end, branchID } = req.body;
     const route = new Route({ start, end, branchID });
     await route.save();
     return res.status(201).json({ message: "Route created successfully", route });
@@ -15,7 +15,7 @@ const createRoute = async (req, res, next) => {
 // READ: Get a single route by ID
 const getRouteById = async (req, res, next) => {
   try {
-    const route = await Route.findById(req.params.id).populate('branchID'); // populate branch info
+    const route = await Route.findById(req.params.id).populate('branchID');
     if (!route) return res.status(404).json({ message: "Route not found" });
     return res.status(200).json(route);
   } catch (err) {
@@ -23,10 +23,14 @@ const getRouteById = async (req, res, next) => {
   }
 };
 
-// READ: Get all routes
+// READ: Get all routes or routes filtered by branchID
 const getAllRoutes = async (req, res, next) => {
   try {
-    const routes = await Route.find().populate('branchID'); // populate branch info
+    const { branchID } = req.query; // optional query
+    const filter = {};
+    if (branchID) filter.branchID = branchID;
+
+    const routes = await Route.find(filter).populate('branchID');
     return res.status(200).json(routes);
   } catch (err) {
     next(err);

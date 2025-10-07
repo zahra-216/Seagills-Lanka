@@ -6,11 +6,21 @@ const mongoose = require("mongoose");
 const http = require("http");
 const socketio = require("socket.io");
 const path = require("path");
+const cors = require("cors"); // <-- Add this
 
 // Models
 const Truck = require("./Model/TruckModel");
 
 const app = express();
+
+app.use(
+  cors({
+    origin: "http://localhost:3000", // React frontend
+    methods: ["GET", "POST", "PUT", "DELETE"],
+    credentials: true, // only needed if you use cookies/auth
+  })
+);
+
 
 // Body parser middleware
 app.use(express.json());
@@ -20,7 +30,12 @@ app.use(express.urlencoded({ extended: true }));
 const server = http.createServer(app);
 
 // Setup socket.io
-const io = socketio(server);
+const io = socketio(server, {
+  cors: {
+    origin: "http://localhost:3000",
+    methods: ["GET", "POST"]
+  }
+});
 
 // EJS setup
 app.set("view engine", "ejs");
@@ -68,32 +83,57 @@ app.use("/api/route", orsRoute);
 // Socket.io: Truck location updates
 // ------------------------
 io.on("connection", (socket) => {
-  console.log(`User connected: ${socket.id}`);
+  console.log(`✅ User connected: ${socket.id}`);
 
-  // Receive truck location updates
   socket.on("send-location", async ({ truckID, lat, lon }) => {
     try {
-      if (truckID) {
-        await Truck.findByIdAndUpdate(
-          truckID,
-          {
-            currentLocation: { type: "Point", coordinates: [lon, lat] },
-            status: "enroute",
-          },
-          { new: true, upsert: true }
-        );
+      if (!lat || !lon || !truckID) {
+        console.log("⚠️ Invalid location data received");
+        return;
+      }
 
-        // Send updated location to all clients
+      console.log(`📍 Location received - Truck: ${truckID}, Coords: [${lat}, ${lon}]`);
+
+      // Skip if it's a regular user browsing
+      if (truckID.startsWith("user_")) {
+        // Still broadcast for EJS map to show user location
         io.emit("update-truck-location", { truckID, lat, lon });
+        return;
+      }
+
+      // Update truck in database
+      const updatedTruck = await Truck.findByIdAndUpdate(
+        truckID,
+        {
+          currentLocation: { type: "Point", coordinates: [lon, lat] },
+          status: "enroute",
+        },
+        { new: true }
+      );
+
+      if (updatedTruck) {
+        console.log(`✅ Truck ${truckID} updated in database`);
+
+        // Broadcast to all connected clients with full truck data
+        io.emit("update-truck-location", {
+          truckID,
+          lat,
+          lon,
+          status: updatedTruck.status,
+          truckNumber: updatedTruck.truckNumber,
+          plateNo: updatedTruck.plateNo,
+          colour: updatedTruck.colour,
+        });
+      } else {
+        console.log(`⚠️ Truck ${truckID} not found in database`);
       }
     } catch (err) {
-      console.error("Error updating truck location:", err);
+      console.error("❌ Error updating location:", err.message);
     }
   });
 
-  // Handle disconnect
   socket.on("disconnect", () => {
-    console.log(`User disconnected: ${socket.id}`);
+    console.log(`❌ User disconnected: ${socket.id}`);
     io.emit("user-disconnected", socket.id);
   });
 });
