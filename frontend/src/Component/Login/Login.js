@@ -5,7 +5,6 @@ import './Login.css';
 function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("RegisteredCustomer");
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
@@ -18,16 +17,16 @@ function Login() {
       const res = await fetch("http://localhost:5000/api/users/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password, role }),
+        body: JSON.stringify({ username, password}),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Login failed");
+        setError(data.error || "Incorrect Username or Password");
       } else {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
-        navigate("/mainhome"); // Redirect after login
+        navigate("/home"); // Redirect after login
       }
     } catch (err) {
       console.error(err);
@@ -59,16 +58,6 @@ function Login() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-        </div>
-
-        <div>
-          <label>Role:</label>
-          <select value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="RegisteredCustomer">Registered Customer</option>
-            <option value="Admin">Admin</option>
-            <option value="StockManager">Stock Manager</option>
-            <option value="DeliveryCoordinator">Delivery Coordinator</option>
-          </select>
         </div>
 
         <button type="submit">Login</button>
