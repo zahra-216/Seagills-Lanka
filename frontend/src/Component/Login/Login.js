@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
-import './Login.css';
+import "./Login.css";
 
 function Login() {
   const [username, setUsername] = useState("");
@@ -27,7 +27,20 @@ function Login() {
       } else {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
-        navigate("/mainhome"); // Redirect after login
+        // Role-based redirection
+        const userRole = data.user.role;
+
+        if (userRole === "DeliveryCoordinator") {
+          navigate("/coordinator-dashboard");
+        } else if (userRole === "Admin") {
+          navigate("/admin-dashboard"); // Update this path as needed
+        } else if (userRole === "StockManager") {
+          navigate("/stock-dashboard"); // Update this path as needed
+        } else if (userRole === "RegisteredCustomer") {
+          navigate("/mainhome");
+        } else {
+          navigate("/mainhome"); // Default fallback
+        }
       }
     } catch (err) {
       console.error(err);

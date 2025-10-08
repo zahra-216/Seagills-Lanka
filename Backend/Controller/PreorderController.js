@@ -1,4 +1,4 @@
-// preorder controller js
+// Backend/Controller/PreorderController.js
 const { Preorder, PreorderProduct } = require("../Model/PreorderModel");
 const DailyLoading = require("../Model/DailyLoadingModel");
 const { RegisteredCustomer } = require("../Model/UserModel");

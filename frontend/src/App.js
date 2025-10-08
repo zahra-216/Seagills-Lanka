@@ -1,12 +1,33 @@
-import React from 'react';
-import { Routes, Route, Navigate } from 'react-router-dom';
-import './App.css';
+import React from "react";
+import { Routes, Route, Navigate } from "react-router-dom";
+import "./App.css";
 import Home from "./Component/Home/Home";
 import Login from "./Component/Login/Login";
 import Register from "./Component/Register/Register";
 import Preorder from "./Component/Preorder/Preorder";
 import Products from "./Component/Products/Products";
+import CoordinatorDashboard from "./pages/CoordinatorDashboard";
+import DailyLoading from "./pages/DailyLoading";
+import VerifyOrders from "./pages/VerifyOrders";
 
+// Protected Route Component for Coordinator pages
+const ProtectedRoute = ({ children, allowedRoles }) => {
+  const token = localStorage.getItem("token");
+  const userStr = localStorage.getItem("user");
+
+  if (!token || !userStr) {
+    return <Navigate to="/login" replace />;
+  }
+
+  if (allowedRoles) {
+    const user = JSON.parse(userStr);
+    if (!allowedRoles.includes(user.role)) {
+      return <Navigate to="/login" replace />;
+    }
+  }
+
+  return children;
+};
 
 function App() {
   return (
@@ -15,15 +36,54 @@ function App() {
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />  
+          <Route path="/register" element={<Register />} />
           <Route path="/preorder" element={<Preorder />} />
-          <Route path="/Products" element={<Products />} />  
-          
+          <Route path="/Products" element={<Products />} />
 
-           
+          {/* Delivery Coordinator Routes - Protected */}
+          <Route
+            path="/coordinator-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+                <CoordinatorDashboard />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/daily-loading"
+            element={
+              <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+                <DailyLoading />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/verify-orders"
+            element={
+              <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+                <VerifyOrders />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/en-route-orders"
+            element={
+              <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+                <div>En Route Orders Page - Coming Soon</div>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/update-payments"
+            element={
+              <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+                <div>Update Payments Page - Coming Soon</div>
+              </ProtectedRoute>
+            }
+          />
+
           {/* Redirect unknown paths to Home */}
           <Route path="*" element={<Navigate to="/" />} />
-
         </Routes>
       </React.Fragment>
     </div>
@@ -31,4 +91,3 @@ function App() {
 }
 
 export default App;
-

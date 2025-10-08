@@ -1,3 +1,4 @@
+// Backend/Controller/DailyLoadingController.js
 const DailyLoading = require("../Model/DailyLoadingModel");
 const Truck = require("../Model/TruckModel");
 const { DeliveryCoordinator } = require("../Model/UserModel");

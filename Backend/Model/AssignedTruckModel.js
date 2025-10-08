@@ -1,3 +1,4 @@
+// Backend/Model/AssignedTruckModel.js
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
@@ -34,5 +35,7 @@ assignedTruckSchema.index(
 );
 
 // Use safe model creation to prevent OverwriteModelError
-const AssignedTruck = mongoose.models.AssignedTruck || mongoose.model("AssignedTruck", assignedTruckSchema);
+const AssignedTruck =
+  mongoose.models.AssignedTruck ||
+  mongoose.model("AssignedTruck", assignedTruckSchema);
 module.exports = AssignedTruck;

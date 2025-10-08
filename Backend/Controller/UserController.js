@@ -1,3 +1,4 @@
+// Backend/Controller/UserController.js
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { User, DeliveryCoordinator } = require("../Model/UserModel");
@@ -56,9 +57,8 @@ const registerUser = async (req, res, next) => {
     }
 
     // Hash the password manually before creating the user document
-    const hashedPassword = await bcrypt.hash(password, 12);
+    const hashedPassword = await bcrypt.hash(password, 12); // Prepare user data for saving
 
-    // Prepare user data for saving
     const userData = {
       username,
       password: hashedPassword,
@@ -100,9 +100,8 @@ const registerUser = async (req, res, next) => {
     }
 
     // Save the user using .save() to trigger timestamps
-    const savedUser = await newUser.save();
+    const savedUser = await newUser.save(); // Prepare response data (exclude password for security)
 
-    // Prepare response data (exclude password for security)
     const userResponse = {
       id: savedUser._id,
       username: savedUser.username,
@@ -130,7 +129,19 @@ const registerUser = async (req, res, next) => {
       user: userResponse,
     });
   } catch (err) {
-    next(err); // Pass error to global error handler
+    // Check for MongoDB duplicate key error (code 11000)
+    if (err.code === 11000) {
+      // Determine which field caused the duplicate error
+      // This creates a dynamic message like "Email already exists."
+      const field = Object.keys(err.keyPattern)[0];
+      return res.status(409).json({
+        success: false,
+        message: `${
+          field.charAt(0).toUpperCase() + field.slice(1)
+        } already exists.`,
+      });
+    }
+    next(err); // Pass any other error to global error handler
   }
 };
 
