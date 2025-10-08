@@ -5,7 +5,7 @@ import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
 import { FaTruck, FaPlus, FaTimes, FaSave, FaArrowLeft } from "react-icons/fa";
 import { dailyLoadingAPI, assignedTruckAPI, productAPI } from "../services/api";
-import Modal from "../components/Modal";
+import Modal from "../Component/Modal";
 
 const DailyLoading = () => {
   const navigate = useNavigate();

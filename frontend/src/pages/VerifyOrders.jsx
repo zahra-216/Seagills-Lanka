@@ -14,7 +14,7 @@ import {
   FaPhone,
 } from "react-icons/fa";
 import { assignedTruckAPI } from "../services/api";
-import Modal from "../components/Modal";
+import Modal from "../Component/Modal";
 
 const VerifyOrders = () => {
   const navigate = useNavigate();
