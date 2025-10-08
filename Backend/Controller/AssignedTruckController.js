@@ -1,3 +1,4 @@
+// Backend/Controller/AssignedTruckController.js
 const AssignedTruck = require("../Model/AssignedTruckModel");
 const Truck = require("../Model/TruckModel");
 const { DeliveryCoordinator } = require("../Model/UserModel");

@@ -1,3 +1,4 @@
+// Backend/Controller/ProductController.js
 const Product = require("../Model/ProductModel");
 const Truck = require("../Model/TruckModel");
 const { DeliveryCoordinator } = require("../Model/UserModel");
@@ -203,7 +204,6 @@ const updateProduct = async (req, res) => {
       updateData.weightInKg = parseFloat(weightInKg);
     if (unit) updateData.unit = unit.trim().toLowerCase();
     if (productImage !== undefined) updateData.productImage = productImage;
-
 
     // Update the product
     const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
