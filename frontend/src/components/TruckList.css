@@ -128,3 +128,9 @@
   background: #fff;
   color: #dc3545;
 }
+.error-text {
+  color: #dc3545;
+  font-size: 12px;
+  margin-top: 2px;
+}
+
