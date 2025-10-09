@@ -12,6 +12,9 @@ import {
   FaChartLine,
   FaClipboardList,
   FaUsersCog,
+  FaRoute, // Added for Route Management
+  FaMapMarkedAlt, // Added for Route Assignment
+  FaSearchLocation, // Added for Track Truck
 } from "react-icons/fa";
 import Modal from "../Component/Modal";
 import { truckAPI, userAPI } from "../services/api";
@@ -109,6 +112,34 @@ const AdminDashboard = () => {
       description: "User management",
       path: "/admin/users",
       color: "#AB47BC",
+    },
+    {
+      icon: <FaTruck />,
+      title: "Truck Management",
+      description: "Add, edit, and view trucks",
+      path: "/admin/trucks",
+      color: "#00BCD4",
+    },
+    {
+      icon: <FaRoute />,
+      title: "Route Management",
+      description: "Define and manage routes",
+      path: "/admin/routes",
+      color: "#FF5722",
+    },
+    {
+      icon: <FaSearchLocation />,
+      title: "Track Truck",
+      description: "Monitor truck locations in real-time",
+      path: "/admin/track",
+      color: "#4DB6AC",
+    },
+    {
+      icon: <FaMapMarkedAlt />,
+      title: "Route Assignment",
+      description: "Assign routes to trucks",
+      path: "/admin/assign-route",
+      color: "#673AB7",
     },
   ];
 
@@ -244,9 +275,8 @@ const AdminDashboard = () => {
             </StatContent>
           </StatCard>
         </StatsGrid>
-
         <ActionsSection>
-          <SectionTitle>Quick Actions</SectionTitle>
+          <SectionTitle>Actions</SectionTitle>
           <ActionsGrid>
             {quickActions.map((action, index) => (
               <ActionCard key={index} onClick={() => navigate(action.path)}>
