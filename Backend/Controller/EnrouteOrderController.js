@@ -1,4 +1,4 @@
-// EnrouteOrderController.js
+// Backend/Controller/EnrouteOrderController.js
 const EnrouteOrder = require("../Model/EnrouteOrderModel");
 const AssignedTruck = require("../Model/AssignedTruckModel");
 const { User, DeliveryCoordinator } = require("../Model/UserModel");
@@ -28,6 +28,16 @@ const createEnrouteOrder = async (req, res) => {
       return res.status(400).json({
         message:
           "Customer location, contact number, coordinator ID, products, and payment method are required",
+      });
+    }
+
+    // Validate Sri Lankan mobile number (10 digits starting with 0)
+    const phoneRegex = /^0\d{9}$/;
+    if (!phoneRegex.test(contactNum.trim())) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Invalid contact number. Must be a 10-digit Sri Lankan mobile number starting with 0 (e.g., 0771234567)",
       });
     }
 
