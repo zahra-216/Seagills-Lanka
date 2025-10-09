@@ -5,6 +5,10 @@ import axios from "axios";
 const API_BASE_URL =
   process.env.REACT_APP_API_URL || "http://localhost:5000/api";
 
+// Base URL without /api prefix for certain routes
+const BASE_URL_NO_API =
+  process.env.REACT_APP_BASE_URL_NO_API || "http://localhost:5000";
+
 // Create axios instance with default config
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -13,8 +17,28 @@ const apiClient = axios.create({
   },
 });
 
+// Create a dedicated Axios instance for routes not using the /api prefix
+const baseClient = axios.create({
+  baseURL: BASE_URL_NO_API,
+  headers: {
+    "Content-Type": "application/json",
+  },
+});
+
 // Add token to requests if it exists
 apiClient.interceptors.request.use(
+  (config) => {
+    const token = localStorage.getItem("token");
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => Promise.reject(error)
+);
+
+// Add token interceptor to the new client
+baseClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem("token");
     if (token) {
@@ -112,6 +136,62 @@ export const preorderAPI = {
   createPreorder: (data) => apiClient.post("/preorders", data),
 };
 
-// Export everything including apiClient
-export { apiClient };
+// Truck API
+export const truckAPI = {
+  getAllTrucks: () => apiClient.get("/trucks"),
+  getTruckById: (id) => apiClient.get(`/trucks/${id}`),
+  createTruck: (data) => apiClient.post("/trucks", data),
+  updateTruck: (id, data) => apiClient.put(`/trucks/${id}`, data),
+  deleteTruck: (id) => apiClient.delete(`/trucks/${id}`),
+};
+
+// Driver API
+export const driverAPI = {
+  getAllDrivers: () => apiClient.get("/drivers"),
+  getDriverById: (id) => apiClient.get(`/drivers/${id}`),
+  createDriver: (data) => apiClient.post("/drivers", data),
+  updateDriver: (id, data) => apiClient.put(`/drivers/${id}`, data),
+  deleteDriver: (id) => apiClient.delete(`/drivers/${id}`),
+};
+
+// Route API
+export const routeAPI = {
+  getAllRoutes: () => baseClient.get("/routes"),
+  getRouteById: (id) => baseClient.get(`/routes/${id}`),
+  createRoute: (data) => baseClient.post("/routes", data),
+  updateRoute: (id, data) => baseClient.put(`/routes/${id}`, data),
+  deleteRoute: (id) => baseClient.delete(`/routes/${id}`),
+};
+
+// Truck Route (Schedule) API
+export const truckRouteAPI = {
+  getAllSchedules: () => baseClient.get("/truck-routes"),
+  getScheduleById: (id) => baseClient.get(`/truck-routes/${id}`),
+  getSchedulesByTruck: (truckId) =>
+    baseClient.get(`/truck-routes/truck/${truckId}`),
+  getSchedulesByDate: (date) => baseClient.get(`/truck-routes/date/${date}`),
+  createSchedule: (data) => baseClient.post("/truck-routes", data),
+  updateSchedule: (id, data) => baseClient.put(`/truck-routes/${id}`, data),
+  deleteSchedule: (id) => baseClient.delete(`/truck-routes/${id}`),
+};
+
+// En-route Order API
+export const enrouteOrderAPI = {
+  getAllOrders: (params) => apiClient.get("/enroute-orders", { params }),
+  getOrderById: (id) => apiClient.get(`/enroute-orders/${id}`),
+  getOrdersByCoordinator: (coordinatorId, params) =>
+    apiClient.get(`/enroute-orders/coordinator/${coordinatorId}`, { params }),
+  getOrdersByTruck: (truckId, params) =>
+    apiClient.get(`/enroute-orders/truck/${truckId}`, { params }),
+  createOrder: (data) => apiClient.post("/enroute-orders", data),
+  updateOrder: (id, data) => apiClient.patch(`/enroute-orders/${id}`, data),
+};
+
+// Payment API
+export const paymentAPI = {
+  updatePayment: (id, data) => apiClient.patch(`/payments/${id}`, data),
+};
+
+// Export everything including apiClient and baseClient
+export { apiClient, baseClient };
 export default apiClient;

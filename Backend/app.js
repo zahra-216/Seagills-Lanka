@@ -1,3 +1,4 @@
+// Backend/app.js
 //uEAo9r3DN1CqWCJZ
 
 // Dependencies
@@ -9,9 +10,8 @@ const path = require("path");
 
 const app = express(); // create express app instance
 
-const cors = require('cors');
+const cors = require("cors");
 app.use(cors());
-
 
 // Body parser middleware
 app.use(express.json());
@@ -53,7 +53,7 @@ const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
 
 app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
-app.use("/trucks", truckRouter);
+app.use("/api/trucks", truckRouter);
 app.use("/branches", branchRouter);
 app.use("/routes", routeRouter);
 app.use("/truck-routes", truckRouteRouter);
