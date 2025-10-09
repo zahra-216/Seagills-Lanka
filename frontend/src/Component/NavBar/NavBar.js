@@ -2,8 +2,14 @@ import React from "react";
 import { Link } from "react-router-dom";
 import './NavBar.css';
 import logo from './Seagills Lanka Logo.png'; 
+import cartImg from "./cart.png";
+import { useCart } from "../Preorder/CartContext";
+
 
 function NavBar() {
+  const { getCartUniqueItemsCount } = useCart();
+  const cartCount = getCartUniqueItemsCount();
+
   return (
     <nav className="navbar">
       {/* Left: Logo and Brand */}
@@ -21,6 +27,13 @@ function NavBar() {
       
       {/* Right: Login/Register buttons */}
       <div className="navbar-right">
+        <Link to="/cart" className="navbar-cart-link">
+          <span className="navbar-cart-icon">
+          <img src={cartImg} alt="Cart" className="navbar-cart-image" />
+          <span className="navbar-cart-count">{cartCount}</span>
+          </span>
+        </Link>
+
         <Link to="/login" className="navbar-btn">Login</Link>
         <Link to="/register" className="navbar-btn">Register</Link>
       </div>

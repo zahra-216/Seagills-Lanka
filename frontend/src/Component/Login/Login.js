@@ -5,7 +5,6 @@ import "./Login.css";
 function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("RegisteredCustomer");
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
@@ -23,10 +22,12 @@ function Login() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Login failed");
+        setError(data.error || "Incorrect Username or Password");
       } else {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
+
+        //Role-based redirection
 
         // Role-based redirection
         const userRole = data.user.role;
@@ -73,16 +74,6 @@ function Login() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-        </div>
-
-        <div>
-          <label>Role:</label>
-          <select value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="RegisteredCustomer">Registered Customer</option>
-            <option value="Admin">Admin</option>
-            <option value="StockManager">Stock Manager</option>
-            <option value="DeliveryCoordinator">Delivery Coordinator</option>
-          </select>
         </div>
 
         <button type="submit">Login</button>
