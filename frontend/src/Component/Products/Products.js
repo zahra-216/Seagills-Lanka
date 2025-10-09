@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import ProductCard from "./productCard";
 import "./Products.css";
-import { useLocation } from "react-router-dom"; 
+import { useLocation } from "react-router-dom";
 
 function Products() {
   const [products, setProducts] = useState([]);
@@ -12,7 +12,7 @@ function Products() {
   const selectedCategory = params.get("category");
 
   useEffect(() => {
-    fetch("http://localhost:5000/api/products") 
+    fetch("http://localhost:5000/api/products")
       .then((res) => res.json())
       .then(data => setProducts(data))
       .catch((err) => console.error("Fetch products error:", err));
@@ -24,16 +24,19 @@ function Products() {
     : products;
 
   return (
-    <div className="products-container">
-      <div className="products-row">
-        {shownProducts.map((product) => (
-          <ProductCard
-            key={product._id}
-            name={product.productName}
-            price={product.displayPrice}
-            imgSrc={product.productImage}
-          />
-        ))}
+    <div className="products-page-container">
+      <div className="products-container">
+        <div className="products-row">
+          {shownProducts.map((product) => (
+            <ProductCard
+              key={product._id}
+              id={product._id}
+              name={product.productName}
+              price={product.displayPrice}
+              imgSrc={product.productImage}
+            />
+          ))}
+        </div>
       </div>
     </div>
   );
