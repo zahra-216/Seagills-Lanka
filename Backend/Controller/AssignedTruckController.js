@@ -3,7 +3,9 @@ const AssignedTruck = require("../Model/AssignedTruckModel");
 const Truck = require("../Model/TruckModel");
 const { TruckDriver } = require("../Model/UserModel");
 
+// ----------------------
 // Assign a truck to a driver
+// ----------------------
 const assignTruck = async (req, res) => {
   try {
     const { truckID, driverID, deliveryCoordinatorID, date } = req.body;
@@ -17,11 +19,13 @@ const assignTruck = async (req, res) => {
     const assignment = new AssignedTruck({ truckID, driverID, deliveryCoordinatorID, date });
     await assignment.save();
 
-    // ✅ Update truck status to assigned
+    // Update truck status
     truck.status = "assigned";
-    await truck.save();
+    // When assigning truck to driver
+truck.currentLocation = branch.location; // or the driver’s starting point
+await truck.save();
 
-    // ✅ Update driver's assignedTruck
+    // Update driver assignment
     driver.assignedTruck = truckID;
     await driver.save();
 
@@ -31,7 +35,9 @@ const assignTruck = async (req, res) => {
   }
 };
 
+// ----------------------
 // Delete assignment
+// ----------------------
 const deleteAssignment = async (req, res) => {
   try {
     const { id } = req.params;
@@ -39,14 +45,14 @@ const deleteAssignment = async (req, res) => {
     const assignment = await AssignedTruck.findByIdAndDelete(id);
     if (!assignment) return res.status(404).json({ message: "Assignment not found" });
 
-    // ✅ Reset truck status to idle
+    // Reset truck status
     const truck = await Truck.findById(assignment.truckID);
     if (truck) {
       truck.status = "idle";
       await truck.save();
     }
 
-    // ✅ Reset driver.assignedTruck
+    // Reset driver assignment
     const driver = await TruckDriver.findById(assignment.driverID);
     if (driver) {
       driver.assignedTruck = null;
@@ -59,27 +65,34 @@ const deleteAssignment = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get assigned truck for driver (today)
+// ----------------------
 const getDriverTruck = async (req, res) => {
   try {
     const driverID = req.params.driverID;
 
-    // Start and end of today
     const today = new Date();
     const startOfDay = new Date(today.setHours(0, 0, 0, 0));
     const endOfDay = new Date(today.setHours(23, 59, 59, 999));
 
-   const assignment = await AssignedTruck.findOne({
-  driverID,
-  date: { $gte: startOfDay, $lte: endOfDay }
-}).populate({
-  path: "truckID",
-  select: "plateNo colour status currentLocation"
-});
-
+    const assignment = await AssignedTruck.findOne({
+      driverID,
+      date: { $gte: startOfDay, $lte: endOfDay }
+    }).populate({
+      path: "truckID",
+      select: "plateNo colour status currentLocation"
+    });
 
     if (!assignment) {
       return res.status(404).json({ success: false, message: "No assigned truck today" });
+    }
+
+    // Optional: update driver.assignedTruck
+    const driver = await TruckDriver.findById(driverID);
+    if (driver) {
+      driver.assignedTruck = assignment.truckID._id;
+      await driver.save();
     }
 
     res.status(200).json({ success: true, truck: assignment.truckID });
@@ -89,8 +102,9 @@ const getDriverTruck = async (req, res) => {
   }
 };
 
-
+// ----------------------
 // Get all trucks
+// ----------------------
 const getAllTrucks = async (req, res) => {
   try {
     const trucks = await Truck.find();
@@ -100,7 +114,9 @@ const getAllTrucks = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get all assignments
+// ----------------------
 const getAllAssignments = async (req, res) => {
   try {
     const assignments = await AssignedTruck.find()
@@ -111,7 +127,9 @@ const getAllAssignments = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get assignments by coordinator
+// ----------------------
 const getAssignmentsByCoordinator = async (req, res) => {
   try {
     const { coordinatorId } = req.params;
@@ -123,7 +141,9 @@ const getAssignmentsByCoordinator = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get assignments by date
+// ----------------------
 const getAssignmentsByDate = async (req, res) => {
   try {
     const { date } = req.params;
@@ -139,7 +159,9 @@ const getAssignmentsByDate = async (req, res) => {
   }
 };
 
+// ----------------------
 // Update assignment
+// ----------------------
 const updateAssignment = async (req, res) => {
   try {
     const { id } = req.params;
@@ -158,6 +180,9 @@ const updateAssignment = async (req, res) => {
   }
 };
 
+// ----------------------
+// Export all functions
+// ----------------------
 module.exports = {
   assignTruck,
   deleteAssignment,

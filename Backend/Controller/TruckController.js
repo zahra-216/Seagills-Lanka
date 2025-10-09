@@ -4,26 +4,28 @@ const Branch = require("../Model/BranchModel");
 // CREATE a new truck
 const createTruck = async (req, res, next) => {
   try {
-    const { truckNumber, branchID, colour } = req.body;
+    const { truckNumber, branchID, colour, plateNo } = req.body;
 
     if (!truckNumber) {
       return res.status(400).json({ message: "Truck number is required" });
     }
 
-    // Check if truck already exists
+    // Check duplicate
     const existingTruck = await Truck.findOne({ truckNumber });
     if (existingTruck) {
       return res.status(400).json({ message: "Truck with this number already exists" });
     }
 
-    // Set default location to branch if provided, else [0,0]
-    let currentLocation = { type: "Point", coordinates: [0, 0] };
-    if (branchID) {
-      const branch = await Branch.findById(branchID);
-      if (branch?.location) currentLocation = branch.location;
-    }
+    // Default location
+    // Default location = branch location
+let currentLocation = { type: "Point", coordinates: [0, 0] };
+if (branchID) {
+  const branch = await Branch.findById(branchID);
+  if (branch?.location?.coordinates) currentLocation = branch.location;
+}
 
-    const truck = new Truck({ truckNumber, colour, branchID, currentLocation });
+
+    const truck = new Truck({ truckNumber, branchID, colour, plateNo, currentLocation });
     await truck.save();
 
     res.status(201).json({ message: "Truck created successfully", truck });
@@ -32,20 +34,20 @@ const createTruck = async (req, res, next) => {
   }
 };
 
-// READ all trucks
+// GET all trucks
 const getAllTrucks = async (req, res, next) => {
   try {
-    const trucks = await Truck.find();
+    const trucks = await Truck.find().populate("branchID", "branchName location");
     res.status(200).json(trucks);
   } catch (err) {
     next(err);
   }
 };
 
-// READ single truck by ID
+// GET truck by ID
 const getTruckById = async (req, res, next) => {
   try {
-    const truck = await Truck.findById(req.params.id);
+    const truck = await Truck.findById(req.params.id).populate("branchID", "branchName location");
     if (!truck) return res.status(404).json({ message: "Truck not found" });
     res.status(200).json(truck);
   } catch (err) {
@@ -53,17 +55,19 @@ const getTruckById = async (req, res, next) => {
   }
 };
 
-// UPDATE truck by ID
+// UPDATE truck
 const updateTruck = async (req, res, next) => {
   try {
-    const { truckNumber, branchID, colour } = req.body;
+    const { truckNumber, branchID, colour, plateNo } = req.body;
     const updateData = {};
+
     if (truckNumber) updateData.truckNumber = truckNumber;
     if (colour) updateData.colour = colour;
+    if (plateNo) updateData.plateNo = plateNo;
 
     if (branchID) {
       const branch = await Branch.findById(branchID);
-      if (branch?.location) updateData.currentLocation = branch.location;
+      if (branch?.location?.coordinates) updateData.currentLocation = branch.location;
       updateData.branchID = branchID;
     }
 
@@ -76,7 +80,7 @@ const updateTruck = async (req, res, next) => {
   }
 };
 
-// DELETE truck by ID
+// DELETE truck
 const deleteTruck = async (req, res, next) => {
   try {
     const truck = await Truck.findByIdAndDelete(req.params.id);

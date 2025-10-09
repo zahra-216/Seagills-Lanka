@@ -6,21 +6,22 @@ const mongoose = require("mongoose");
 const http = require("http");
 const socketio = require("socket.io");
 const path = require("path");
-const cors = require("cors"); // <-- Add this
+const cors = require("cors");
 
 // Models
 const Truck = require("./Model/TruckModel");
+const AssignedTruck = require("./Model/AssignedTruckModel");
+const Branch = require("./Model/BranchModel");
 
 const app = express();
 
 app.use(
   cors({
-    origin: "http://localhost:3000", // React frontend
+    origin: "http://localhost:3000",
     methods: ["GET", "POST", "PUT", "DELETE"],
-    credentials: true, // only needed if you use cookies/auth
+    credentials: true,
   })
 );
-
 
 // Body parser middleware
 app.use(express.json());
@@ -31,10 +32,7 @@ const server = http.createServer(app);
 
 // Setup socket.io
 const io = socketio(server, {
-  cors: {
-    origin: "http://localhost:3000",
-    methods: ["GET", "POST"]
-  }
+  cors: { origin: "http://localhost:3000", methods: ["GET", "POST"] },
 });
 
 // EJS setup
@@ -48,8 +46,8 @@ app.get("/", (req, res) => {
 // ------------------------
 // Routers
 // ------------------------
-const truckRouter = require("./Route/TruckRoute");           // CRUD for trucks
-const truckRouteRouter = require("./Route/TruckRouteRoute"); // CRUD for truck-route assignments
+const truckRouter = require("./Route/TruckRoute");
+const truckRouteRouter = require("./Route/TruckRouteRoute");
 const branchRouter = require("./Route/BranchRoute");
 const routeRouter = require("./Route/RouteRoute");
 const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
@@ -80,6 +78,43 @@ app.use("/api/preorders", preorderRouter);
 app.use("/api/route", orsRoute);
 
 // ------------------------
+// Helper: update idle trucks
+// ------------------------
+const updateTruckLocations = async () => {
+  try {
+    const trucks = await Truck.find().populate("branchID");
+    const today = new Date();
+    const startOfDay = new Date(today.setHours(0, 0, 0, 0));
+    const endOfDay = new Date(today.setHours(23, 59, 59, 999));
+
+    for (let truck of trucks) {
+      const assignment = await AssignedTruck.findOne({
+        truckID: truck._id,
+        date: { $gte: startOfDay, $lte: endOfDay },
+      });
+
+      if (!assignment) {
+        truck.status = "idle";
+        // If truck is idle, place it at branch location
+        if (truck.branchID?.location?.coordinates?.length === 2) {
+          truck.currentLocation.coordinates = truck.branchID.location.coordinates;
+        } else {
+          truck.currentLocation.coordinates = [79.8612, 6.9271]; // fallback Colombo
+        }
+      } else {
+        truck.status = "assigned";
+        // Assigned trucks: location updated via driver socket
+      }
+
+      await truck.save();
+    }
+    console.log("✅ Truck statuses and locations updated");
+  } catch (err) {
+    console.error("❌ Error updating trucks:", err.message);
+  }
+};
+
+// ------------------------
 // Socket.io: Truck location updates
 // ------------------------
 io.on("connection", (socket) => {
@@ -92,29 +127,14 @@ io.on("connection", (socket) => {
         return;
       }
 
-      console.log(`📍 Location received - Truck: ${truckID}, Coords: [${lat}, ${lon}]`);
-
-      // Skip if it's a regular user browsing
-      if (truckID.startsWith("user_")) {
-        // Still broadcast for EJS map to show user location
-        io.emit("update-truck-location", { truckID, lat, lon });
-        return;
-      }
-
-      // Update truck in database
+      // Update truck location in DB
       const updatedTruck = await Truck.findByIdAndUpdate(
         truckID,
-        {
-          currentLocation: { type: "Point", coordinates: [lon, lat] },
-          status: "enroute",
-        },
+        { currentLocation: { type: "Point", coordinates: [lon, lat] }, status: "enroute" },
         { new: true }
       );
 
       if (updatedTruck) {
-        console.log(`✅ Truck ${truckID} updated in database`);
-
-        // Broadcast to all connected clients with full truck data
         io.emit("update-truck-location", {
           truckID,
           lat,
@@ -124,8 +144,6 @@ io.on("connection", (socket) => {
           plateNo: updatedTruck.plateNo,
           colour: updatedTruck.colour,
         });
-      } else {
-        console.log(`⚠️ Truck ${truckID} not found in database`);
       }
     } catch (err) {
       console.error("❌ Error updating location:", err.message);
@@ -134,12 +152,11 @@ io.on("connection", (socket) => {
 
   socket.on("disconnect", () => {
     console.log(`❌ User disconnected: ${socket.id}`);
-    io.emit("user-disconnected", socket.id);
   });
 });
 
 // ------------------------
-// MongoDB connection & start server
+// MongoDB connection & server start
 // ------------------------
 mongoose
   .connect(
@@ -147,6 +164,9 @@ mongoose
   )
   .then(() => console.log("Connected to MongoDB"))
   .then(() => {
+    // Update truck locations on server start
+    updateTruckLocations();
+
     server.listen(5000, () =>
       console.log("Server running on http://localhost:5000")
     );

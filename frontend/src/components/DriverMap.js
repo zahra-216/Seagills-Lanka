@@ -1,135 +1,108 @@
-import React, { useEffect, useState, useRef } from "react";
-import { useParams } from "react-router-dom";
+import React, { useEffect, useState } from "react";
+import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
 import L from "leaflet";
+import { useParams } from "react-router-dom";
 import "leaflet/dist/leaflet.css";
-import axios from "axios";
 
-// Custom icons
-const truckIcon = L.icon({
+const truckIcon = new L.Icon({
   iconUrl: "/images/truck.png",
+  iconSize: [45, 45],
+  iconAnchor: [22, 45],
+});
+const branchIcon = new L.Icon({
+  iconUrl: "/images/branch.png",
   iconSize: [40, 40],
   iconAnchor: [20, 40],
 });
 
-const branchIcon = L.icon({
-  iconUrl: "/branch.png",
-  iconSize: [35, 35],
-  iconAnchor: [17, 35],
-});
-
-function DriverMap() {
+export default function DriverMap() {
   const { driverID } = useParams();
   const [truck, setTruck] = useState(null);
   const [branches, setBranches] = useState([]);
-  const mapRef = useRef(null);
 
-  // 1️⃣ Initialize map
-  useEffect(() => {
-    if (!mapRef.current) {
-      mapRef.current = L.map("map").setView([0, 0], 2);
-      L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: "&copy; OpenStreetMap contributors",
-      }).addTo(mapRef.current);
+  const defaultCenter = [6.9271, 79.8612]; // Colombo
+
+  const fetchTruck = async () => {
+    try {
+      const res = await fetch(`http://localhost:5000/api/assigned-trucks/driver/${driverID}`);
+      const data = await res.json();
+      setTruck(data.success && data.truck ? data.truck : null);
+    } catch (err) {
+      console.error("Error fetching driver truck:", err);
     }
-  }, []);
+  };
 
-  // 2️⃣ Fetch assigned truck
+  const fetchBranches = async () => {
+    try {
+      const res = await fetch("http://localhost:5000/branches");
+      const data = await res.json();
+      setBranches(data);
+    } catch (err) {
+      console.error("Error fetching branches:", err);
+    }
+  };
+
   useEffect(() => {
-    if (!driverID) return;
-
-    const fetchTruck = async () => {
-      try {
-        const res = await axios.get(
-          `http://localhost:5000/api/assigned-trucks/driver/${driverID}`
-        );
-
-        if (res.data.success && res.data.truck) {
-          setTruck(res.data.truck); // truck may or may not have currentLocation yet
-        } else {
-          alert("No assigned truck today");
-        }
-      } catch (err) {
-        console.error("Error fetching assigned truck:", err);
-        alert("Error fetching assigned truck");
-      }
-    };
-
     fetchTruck();
+    fetchBranches();
+    const interval = setInterval(fetchTruck, 5000);
+    return () => clearInterval(interval);
   }, [driverID]);
 
-  // 3️⃣ Get browser location and update truck
-  useEffect(() => {
-    if (!truck) return;
+  const position = truck?.currentLocation
+    ? [truck.currentLocation.coordinates[1], truck.currentLocation.coordinates[0]]
+    : defaultCenter;
 
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        async (position) => {
-          const { latitude, longitude } = position.coords;
+  return (
+    <div style={{ position: "relative" }}>
+      <MapContainer center={position} zoom={12} style={{ height: "100vh", width: "100%" }}>
+        <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
 
-          // Update truck marker locally
-          setTruck((prev) => ({
-            ...prev,
-            currentLocation: { coordinates: [longitude, latitude] },
-          }));
+        {/* Branches */}
+        {branches.map(b => {
+          const coords = b.location?.coordinates;
+          if (!coords) return null;
+          const [lon, lat] = coords;
+          return (
+            <Marker key={b._id} position={[lat, lon]} icon={branchIcon}>
+              <Popup>{b.name}</Popup>
+            </Marker>
+          );
+        })}
 
-          // Update backend
-          try {
-            await axios.post("http://localhost:5000/socket/send-location", {
-              truckID: truck._id,
-              lat: latitude,
-              lon: longitude,
-            });
-          } catch (err) {
-            console.error("Error updating truck location:", err);
-          }
+        {/* Driver's Truck */}
+        {truck && truck.currentLocation && (
+  <Marker
+    position={[
+      truck.currentLocation.coordinates[1],
+      truck.currentLocation.coordinates[0],
+    ]}
+    icon={truckIcon}
+  >
+    <Popup>
+      <b>Plate No:</b> {truck.plateNo || "N/A"}<br/>
+      <b>Colour:</b> {truck.colour || "N/A"}
+    </Popup>
+  </Marker>
+)}
 
-          // Center map on driver
-          if (mapRef.current) {
-            mapRef.current.setView([latitude, longitude], 14);
-          }
-        },
-        (err) => console.error("Geolocation error:", err),
-        { enableHighAccuracy: true }
-      );
-    } else {
-      console.warn("Geolocation not supported");
-    }
-  }, [truck?._id]); // only depends on truck._id
+      </MapContainer>
 
-  // 4️⃣ Render markers
-  useEffect(() => {
-    if (!mapRef.current) return;
-
-    // Clear previous markers
-    mapRef.current.eachLayer((layer) => {
-      if (layer instanceof L.Marker) layer.remove();
-    });
-
-    // Branch markers
-    branches.forEach((branch) => {
-      if (branch.location?.coordinates) {
-        L.marker(
-          [branch.location.coordinates[1], branch.location.coordinates[0]],
-          { icon: branchIcon }
-        )
-          .bindPopup(`<b>${branch.branchName}</b><br>${branch.branchAddress}`)
-          .addTo(mapRef.current);
-      }
-    });
-
-    // Truck marker
-    if (truck?.currentLocation?.coordinates) {
-      const [lon, lat] = truck.currentLocation.coordinates;
-      L.marker([lat, lon], { icon: truckIcon })
-        .bindPopup(`<b>Truck: ${truck.plateNo}</b><br>Status: ${truck.status}`)
-        .addTo(mapRef.current)
-        .openPopup();
-
-      mapRef.current.setView([lat, lon], 14);
-    }
-  }, [truck, branches]);
-
-  return <div id="map" style={{ height: "100vh", width: "100%" }}></div>;
+      {!truck && (
+        <div
+          style={{
+            position: "absolute",
+            top: 10,
+            left: 10,
+            zIndex: 1000,
+            background: "white",
+            padding: "6px 12px",
+            borderRadius: "8px",
+          }}
+        >
+          No assigned truck today
+        </div>
+      )}
+    </div>
+  );
 }
-
-export default DriverMap;

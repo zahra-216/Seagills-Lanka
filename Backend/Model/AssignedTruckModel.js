@@ -1,22 +1,11 @@
 const mongoose = require("mongoose");
-const { Schema } = mongoose;
 
-const assignedTruckSchema = new Schema(
-  {
-    truckID: { type: Schema.Types.ObjectId, ref: "Truck", required: true },
-    driverID: { type: Schema.Types.ObjectId, ref: "TruckDriver", required: true },
-    deliveryCoordinatorID: { type: Schema.Types.ObjectId, ref: "User", required: true },
-    date: { type: Date, required: true },
-  },
-  { timestamps: true }
-);
-
-// One truck per day
-assignedTruckSchema.index({ truckID: 1, date: 1 }, { unique: true });
-// One driver per day
-assignedTruckSchema.index({ driverID: 1, date: 1 }, { unique: true });
-// One coordinator per day
-assignedTruckSchema.index({ deliveryCoordinatorID: 1, date: 1 }, { unique: true });
+const assignedTruckSchema = new mongoose.Schema({
+  truckID: { type: mongoose.Schema.Types.ObjectId, ref: "Truck", required: true },
+  driverID: { type: mongoose.Schema.Types.ObjectId, ref: "TruckDriver", required: true },
+  deliveryCoordinatorID: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+  date: { type: Date, required: true }
+}, { timestamps: true });
 
 const AssignedTruck = mongoose.models.AssignedTruck || mongoose.model("AssignedTruck", assignedTruckSchema);
 module.exports = AssignedTruck;
