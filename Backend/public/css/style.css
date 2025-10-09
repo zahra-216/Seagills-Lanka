@@ -108,3 +108,20 @@ html, body {
 .route-btn:active {
     background: #dcdcdc;
 }
+.request-order-btn {
+    width: 100%;
+    padding: 8px 12px;
+    margin-top: 6px;
+    background: #007aff;
+    color: white;
+    font-weight: 600;
+    font-size: 14px;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.request-order-btn:hover {
+    background: #005fcc;
+}

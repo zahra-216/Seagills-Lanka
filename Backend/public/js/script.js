@@ -39,7 +39,7 @@ const branchIcon = L.icon({
 });
 
 const truckIcon = L.icon({
-  iconUrl: "/images/truck.png", // add a truck image in your images folder
+  iconUrl: "/images/truck.png",
   iconSize: [50, 50],
   iconAnchor: [25, 25],
 });
@@ -56,12 +56,24 @@ function drawORSFeature(feature, style) {
   return L.polyline(coords, style);
 }
 
+// ------------------------
+// Truck popup content
+// ------------------------
 function getTruckPopupContent(truck) {
-  return `
+  let content = `
     <b>Truck Number:</b> ${truck.truckNumber || truck.id}<br>
     <b>Colour:</b> ${truck.colour || 'N/A'}<br>
-    <b>Status:</b> ${truck.status || 'idle'}
+    <b>Status:</b> ${truck.status || 'idle'}<br>
   `;
+
+  // Only EN ROUTE trucks get "Request Order" button
+  if (truck.status && (truck.status.toLowerCase() === "enroute" || truck.status.toLowerCase() === "assigned")) {
+    content += `<button class="request-order-btn" data-truck-id="${truck.truckID || truck.id}">
+                  Request Order
+                </button>`;
+}
+
+  return content;
 }
 
 // ------------------------
@@ -176,7 +188,8 @@ function initTrucks() {
 // Truck socket updates
 // ------------------------
 socket.on("update-truck-location", ({ truckID, lat, lon, status, truckNumber, colour }) => {
-  const truckData = { truckNumber, colour, status };
+  const truckData = { truckID, truckNumber, colour, status };
+  
   if (truckMarkers[truckID]) {
     truckMarkers[truckID].setLatLng([lat, lon]);
     const popup = truckMarkers[truckID].getPopup();
@@ -186,6 +199,17 @@ socket.on("update-truck-location", ({ truckID, lat, lon, status, truckNumber, co
       .addTo(map)
       .bindPopup(getTruckPopupContent(truckData));
     truckMarkers[truckID] = marker;
+  }
+});
+
+// ------------------------
+// Handle "Request Order" button clicks
+// ------------------------
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.classList.contains("request-order-btn")) {
+    const truckID = e.target.dataset.truckId;
+    alert(`Request order clicked for truck: ${truckID}`);
+    // TODO: replace alert with actual API call to create preorder
   }
 });
 
