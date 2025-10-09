@@ -1,10 +1,8 @@
 import React from 'react';
 import "./Home.css";
-import NavBar from '../NavBar/NavBar';
-import { Link, useNavigate } from "react-router-dom";
+import {useNavigate } from "react-router-dom";
 import Products from '../Products/Products'; 
 import CategoryBar from '../Products/CategoryBar';
-import Footer from '../Footer/Footer';
 
 function Home() {
   const navigate = useNavigate();
@@ -16,27 +14,17 @@ function Home() {
 
   return (
     <div>
-      {/* NavBar at the top */}
-      <NavBar />
-
-      <br/>
-
-      <div className="home-post-banner">
-        <Link to="/Preorder" className="order-now-btn">
-          Order Now &gt;&gt;
-        </Link>
-      </div>
+      {/* Post Banner */}
+      <div className="home-post-banner"></div>
 
       {/* Categories Section */}
       <h2 style={{ textAlign: "center" }}>Categories</h2>
       <CategoryBar onSelect={handleCategorySelect} />
 
-      {/* Products Section (always shows ALL products on homepage) */}
+      {/* Products Section */}
       <h2>Products</h2>
       <Products /> 
 
-      <br/>
-      <Footer/>
     </div>
   );
 }

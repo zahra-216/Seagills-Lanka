@@ -26,7 +26,19 @@ function Login() {
       } else {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
-        navigate("/home"); // Redirect after login
+
+        //Role-based redirection
+        const userRole = data.user.role;
+
+        if (userRole === "DeliveryCoordinator"){
+          navigate("/coordinator-dashboard");
+        } else if (userRole === "Admin"){
+          navigate("/admin-dashboard");
+        } else if (userRole === "StockManager"){
+          navigate("/stock-dashboard");
+        } else if (userRole === "RegisteredCustomer"){
+          navigate("/home");
+        }
       }
     } catch (err) {
       console.error(err);
