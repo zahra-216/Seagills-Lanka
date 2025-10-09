@@ -1,0 +1,15 @@
+{
+  "files": {
+    "main.css": "/static/css/main.899dee3a.css",
+    "main.js": "/static/js/main.e791f0ba.js",
+    "static/media/HomePost.png": "/static/media/HomePost.b0b1404d407ca5502977.png",
+    "static/media/Seagills Lanka Logo.png": "/static/media/Seagills Lanka Logo.5fb08e57c010521ac9aa.png",
+    "index.html": "/index.html",
+    "main.899dee3a.css.map": "/static/css/main.899dee3a.css.map",
+    "main.e791f0ba.js.map": "/static/js/main.e791f0ba.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.899dee3a.css",
+    "static/js/main.e791f0ba.js"
+  ]
+}

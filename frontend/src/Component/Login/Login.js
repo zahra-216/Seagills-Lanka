@@ -27,6 +27,7 @@ function Login() {
       } else {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
+
         // Role-based redirection
         const userRole = data.user.role;
 

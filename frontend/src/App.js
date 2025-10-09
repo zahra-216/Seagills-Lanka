@@ -1,3 +1,4 @@
+// frontend/src/App.js
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import "./App.css";
@@ -9,6 +10,11 @@ import Products from "./Component/Products/Products";
 import CoordinatorDashboard from "./pages/CoordinatorDashboard";
 import DailyLoading from "./pages/DailyLoading";
 import VerifyOrders from "./pages/VerifyOrders";
+import AdminDashboard from "./pages/AdminDashboard";
+import TruckAssignment from "./pages/TruckAssignment";
+import SetSchedules from "./pages/SetSchedules";
+import EnRouteOrders from "./pages/EnRouteOrders";
+import UpdatePayments from "./pages/UpdatePayments";
 
 // Protected Route Component for Coordinator pages
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -40,6 +46,34 @@ function App() {
           <Route path="/preorder" element={<Preorder />} />
           <Route path="/Products" element={<Products />} />
 
+          {/* Admin Routes - Protected */}
+          <Route
+            path="/admin-dashboard"
+            element={
+              <ProtectedRoute allowedRoles={["Admin"]}>
+                <AdminDashboard />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/assign-truck"
+            element={
+              <ProtectedRoute allowedRoles={["Admin"]}>
+                <TruckAssignment />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/admin/schedules"
+            element={
+              <ProtectedRoute allowedRoles={["Admin"]}>
+                <SetSchedules />
+              </ProtectedRoute>
+            }
+          />
+
           {/* Delivery Coordinator Routes - Protected */}
           <Route
             path="/coordinator-dashboard"
@@ -69,7 +103,7 @@ function App() {
             path="/en-route-orders"
             element={
               <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-                <div>En Route Orders Page - Coming Soon</div>
+                <EnRouteOrders />
               </ProtectedRoute>
             }
           />
@@ -77,7 +111,7 @@ function App() {
             path="/update-payments"
             element={
               <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-                <div>Update Payments Page - Coming Soon</div>
+                <UpdatePayments />
               </ProtectedRoute>
             }
           />
