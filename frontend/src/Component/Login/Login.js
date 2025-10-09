@@ -5,7 +5,6 @@ import "./Login.css";
 function Login() {
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
-  const [role, setRole] = useState("RegisteredCustomer");
   const [error, setError] = useState("");
 
   const navigate = useNavigate();
@@ -18,28 +17,27 @@ function Login() {
       const res = await fetch("http://localhost:5000/api/users/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password, role }),
+        body: JSON.stringify({ username, password}),
       });
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Login failed");
+        setError(data.error || "Incorrect Username or Password");
       } else {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
-        // Role-based redirection
+
+        //Role-based redirection
         const userRole = data.user.role;
 
-        if (userRole === "DeliveryCoordinator") {
+        if (userRole === "DeliveryCoordinator"){
           navigate("/coordinator-dashboard");
-        } else if (userRole === "Admin") {
-          navigate("/admin-dashboard"); // Update this path as needed
-        } else if (userRole === "StockManager") {
-          navigate("/stock-dashboard"); // Update this path as needed
-        } else if (userRole === "RegisteredCustomer") {
-          navigate("/mainhome");
-        } else {
-          navigate("/mainhome"); // Default fallback
+        } else if (userRole === "Admin"){
+          navigate("/admin-dashboard");
+        } else if (userRole === "StockManager"){
+          navigate("/stock-dashboard");
+        } else if (userRole === "RegisteredCustomer"){
+          navigate("/home");
         }
       }
     } catch (err) {
@@ -72,16 +70,6 @@ function Login() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
-        </div>
-
-        <div>
-          <label>Role:</label>
-          <select value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="RegisteredCustomer">Registered Customer</option>
-            <option value="Admin">Admin</option>
-            <option value="StockManager">Stock Manager</option>
-            <option value="DeliveryCoordinator">Delivery Coordinator</option>
-          </select>
         </div>
 
         <button type="submit">Login</button>

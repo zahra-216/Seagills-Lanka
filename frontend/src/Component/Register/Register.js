@@ -40,7 +40,7 @@ function Register() {
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data.error || "Registration failed");
+        setError(data.message || "Registration failed");
       } else {
         setSuccess("Registration successful! You can now login.");
         // Optionally redirect to login page
@@ -54,7 +54,7 @@ function Register() {
 
   return (
     <div className="register-container">
-      <h1>Register</h1>
+      <h1>Create Your Account</h1>
       {error && <p className="register-error">{error}</p>}
       {success && <p className="register-success">{success}</p>}
 
@@ -86,7 +86,7 @@ function Register() {
         <div>
           <label>Role:</label>
           <select value={role} onChange={(e) => setRole(e.target.value)}>
-            <option value="RegisteredCustomer">Registered Customer</option>
+            <option value="RegisteredCustomer">Customer</option>
             <option value="Admin">Admin</option>
             <option value="StockManager">Stock Manager</option>
             <option value="DeliveryCoordinator">Delivery Coordinator</option>
@@ -98,7 +98,7 @@ function Register() {
             <input type="text" value={branchID} onChange={(e) => setBranchID(e.target.value)} required />
           </div>
         )}
-        <button type="submit">Register</button>
+        <button type="submit">Submit</button>
       </form>
     </div>
   );
