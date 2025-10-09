@@ -17,7 +17,7 @@ function Login() {
       const res = await fetch("http://localhost:5000/api/users/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password, role }),
+        body: JSON.stringify({ username, password }),
       });
 
       const data = await res.json();
@@ -27,21 +27,19 @@ function Login() {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
 
-        //Role-based redirection
-
         // Role-based redirection
         const userRole = data.user.role;
 
         if (userRole === "DeliveryCoordinator") {
           navigate("/coordinator-dashboard");
         } else if (userRole === "Admin") {
-          navigate("/admin-dashboard"); // Update this path as needed
+          navigate("/admin-dashboard");
         } else if (userRole === "StockManager") {
-          navigate("/stock-dashboard"); // Update this path as needed
+          navigate("/stock-dashboard");
         } else if (userRole === "RegisteredCustomer") {
-          navigate("/mainhome");
+          navigate("/");
         } else {
-          navigate("/mainhome"); // Default fallback
+          navigate("/"); // Default fallback
         }
       }
     } catch (err) {
