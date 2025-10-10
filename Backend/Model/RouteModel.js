@@ -1,5 +1,7 @@
 // Model/RouteModel.js
 const mongoose = require("mongoose");
+// Model/RouteModel.js
+const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
 const routeSchema = new Schema({

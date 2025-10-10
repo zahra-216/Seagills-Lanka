@@ -1,12 +1,16 @@
+// Backend/Controller/RouteController.js
 const Route = require("../Model/RouteModel");
 
 // CREATE: Insert a new route
 const createRoute = async (req, res, next) => {
   try {
     const { start, end, branchID } = req.body;
+    const { start, end, branchID } = req.body;
     const route = new Route({ start, end, branchID });
     await route.save();
-    return res.status(201).json({ message: "Route created successfully", route });
+    return res
+      .status(201)
+      .json({ message: "Route created successfully", route });
   } catch (err) {
     next(err);
   }
@@ -23,6 +27,7 @@ const getRouteById = async (req, res, next) => {
   }
 };
 
+// READ: Get all routes or routes filtered by branchID
 // READ: Get all routes or routes filtered by branchID
 const getAllRoutes = async (req, res, next) => {
   try {
@@ -46,14 +51,15 @@ const updateRoute = async (req, res, next) => {
     if (end) updateData.end = end;
     if (branchID) updateData.branchID = branchID;
 
-    const route = await Route.findByIdAndUpdate(
-      req.params.id,
-      updateData,
-      { new: true, runValidators: true }
-    );
+    const route = await Route.findByIdAndUpdate(req.params.id, updateData, {
+      new: true,
+      runValidators: true,
+    });
 
     if (!route) return res.status(404).json({ message: "Route not found" });
-    return res.status(200).json({ message: "Route updated successfully", route });
+    return res
+      .status(200)
+      .json({ message: "Route updated successfully", route });
   } catch (err) {
     next(err);
   }
@@ -64,7 +70,9 @@ const deleteRoute = async (req, res, next) => {
   try {
     const route = await Route.findByIdAndDelete(req.params.id);
     if (!route) return res.status(404).json({ message: "Route not found" });
-    return res.status(200).json({ message: "Route deleted successfully", route });
+    return res
+      .status(200)
+      .json({ message: "Route deleted successfully", route });
   } catch (err) {
     next(err);
   }

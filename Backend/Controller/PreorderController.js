@@ -1,10 +1,26 @@
-// preorder controller js
+// Backend/Controller/PreorderController.js
 const { Preorder, PreorderProduct } = require("../Model/PreorderModel");
 const DailyLoading = require("../Model/DailyLoadingModel");
 const { RegisteredCustomer } = require("../Model/UserModel");
 const Product = require("../Model/ProductModel");
 const Payment = require("../Model/PaymentModel");
+const findNearestBranch = require("../Utils/findNearestBranch");
 const mongoose = require("mongoose");
+
+//SHARED UTILITY FUNCTION
+async function enrichPreorder(preorder) {
+  const preorderProducts = await PreorderProduct.find({ preorderID: preorder._id })
+    .populate("productID", "productName category price productDescription");
+  const payment = await Payment.findOne({ preorderID: preorder._id });
+
+  return {
+    ...preorder.toObject(),
+    products: preorderProducts,
+    payment: payment || null,
+    productCount: preorderProducts.length,
+    totalItems: preorderProducts.reduce((sum, item) => sum + (item.quantity || 0), 0),
+  };
+}
 
 // Get pre-orders assigned to a specific truck for a loading manifest view
 const getPreordersByTruck = async (req, res) => {
@@ -231,7 +247,59 @@ const updateDeliveryStatus = async (req, res) => {
   }
 };
 
-// Get all preorders with optional filters
+// Get single preorder by ID (UPDATED TO USE HELPER)
+const getPreorderById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({ message: "Invalid preorder ID format" });
+    }
+
+    const preorder = await Preorder.findById(id)
+      .populate("registeredCustomerID", "firstName lastName email telephone")
+      .populate("branchID", "branchName location address");
+
+    if (!preorder) {
+      return res.status(404).json({ message: "Pre-order not found" });
+    }
+
+    const enriched = await enrichPreorder(preorder);    
+
+    res.status(200).json({
+      message: "Pre-order retrieved successfully",
+      preorder: enriched,                               
+    });
+  } catch (error) {
+    res.status(500).json({
+      message: "Error retrieving pre-order",
+      error: error.message,
+    });
+  }
+};
+
+// Get all preorders for a specific registered customer (for profile) (NEW OR UPDATED)
+const getPreordersByCustomer = async (req, res) => {
+  try {
+    const { customerId } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(customerId)) {
+      return res.status(400).json({ message: "Invalid customer ID format" });
+    }
+    const preorders = await Preorder.find({ registeredCustomerID: customerId })
+      .populate("branchID", "branchName location")
+      .populate("registeredCustomerID", "firstName lastName email")
+      .sort({ orderDate: -1 });
+
+    // Use enrichPreorder for each
+    const enrichedList = await Promise.all(preorders.map(preorder => enrichPreorder(preorder))); // CHANGED
+
+    res.status(200).json({ preorders: enrichedList });   
+  } catch (error) {
+    res.status(500).json({ message: "Error getting preorders", error: error.message });
+  }
+};
+
+//Get all preorders with optional filters (ADMIN, with enrichment)
 const getAllPreorders = async (req, res) => {
   try {
     const { status, date, branchId } = req.query;
@@ -252,26 +320,15 @@ const getAllPreorders = async (req, res) => {
       .populate("branchID", "branchName location")
       .sort({ orderDate: -1 });
 
-    const preordersWithProducts = await Promise.all(
-      preorders.map(async (preorder) => {
-        const preorderProducts = await PreorderProduct.find({
-          preorderID: preorder._id,
-        }).populate("productID", "productName category price");
-
-        return {
-          ...preorder.toObject(),
-          products: preorderProducts,
-          productCount: preorderProducts.length,
-        };
-      })
-    );
+    // Use enrichPreorder for each
+    const enrichedList = await Promise.all(preorders.map(preorder => enrichPreorder(preorder))); // CHANGED
 
     res.status(200).json({
       success: true,
       message: "Pre-orders retrieved successfully",
-      count: preordersWithProducts.length,
+      count: enrichedList.length,
       filters: { status, date, branchId },
-      preorders: preordersWithProducts,
+      preorders: enrichedList,    
     });
   } catch (error) {
     res.status(500).json({
@@ -282,64 +339,22 @@ const getAllPreorders = async (req, res) => {
   }
 };
 
-// Get single preorder by ID
-const getPreorderById = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        message: "Invalid preorder ID format",
-      });
-    }
-
-    const preorder = await Preorder.findById(id)
-      .populate("registeredCustomerID", "firstName lastName email telephone")
-      .populate("branchID", "branchName location address");
-
-    if (!preorder) {
-      return res.status(404).json({
-        message: "Pre-order not found",
-      });
-    }
-
-    const preorderProducts = await PreorderProduct.find({
-      preorderID: id,
-    }).populate("productID", "productName category price productDescription");
-
-    const payment = await Payment.findOne({ preorderID: id });
-
-    const preorderWithDetails = {
-      ...preorder.toObject(),
-      products: preorderProducts,
-      payment: payment || null,
-      productCount: preorderProducts.length,
-      totalItems: preorderProducts.reduce(
-        (sum, item) => sum + item.quantity,
-        0
-      ),
-    };
-
-    res.status(200).json({
-      message: "Pre-order retrieved successfully",
-      preorder: preorderWithDetails,
-    });
-  } catch (error) {
-    res.status(500).json({
-      message: "Error retrieving pre-order",
-      error: error.message,
-    });
-  }
-};
-
 // Create new preorder
 const createPreorder = async (req, res) => {
-  try {
-    const { registeredCustomerID, branchID, products, orderDate } = req.body;
 
-    if (!registeredCustomerID || !branchID || !products || !products.length) {
+  try {
+    const { registeredCustomerID, address, products, orderDate } = req.body;
+    const branchID = await findNearestBranch(address);
+
+    if (!registeredCustomerID || !products || !products.length) {
       return res.status(400).json({
-        message: "Customer ID, branch ID, and products are required",
+        message: "Customer ID and products are required",
+      });
+    }
+
+    if (!address || address.trim() === "") {
+      return res.status(400).json({
+        message: "Delivery address is required",
       });
     }
 
@@ -371,6 +386,7 @@ const createPreorder = async (req, res) => {
       validatedProducts.push({
         productID: item.productID,
         quantity: item.quantity,
+        unit: product.unit,
         unitPrice: product.price,
       });
     }
@@ -378,6 +394,7 @@ const createPreorder = async (req, res) => {
     const newPreorder = new Preorder({
       registeredCustomerID,
       branchID,
+      address,
       orderDate: orderDate || new Date(),
       orderStatus: "pending",
       totalAmount,
@@ -389,6 +406,7 @@ const createPreorder = async (req, res) => {
       preorderID: savedPreorder._id,
       productID: item.productID,
       quantity: item.quantity,
+      unit: item.unit,
     }));
 
     await PreorderProduct.insertMany(preorderProducts);
@@ -418,6 +436,47 @@ const createPreorder = async (req, res) => {
   }
 };
 
+//Edit the preorder
+const editPreorder = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { orderDate, products } = req.body;
+
+    // Update preorder date if provided
+    if (orderDate) {
+      await Preorder.findByIdAndUpdate(id, { orderDate }, { new: true });
+    }
+
+    // Update product quantities
+    if (products && products.length > 0) {
+      for (const prod of products) {
+        await PreorderProduct.findOneAndUpdate(
+          { preorderID: id, productID: prod.productID },
+          { quantity: prod.quantity },
+          { new: true }
+        );
+      }
+    }
+
+    res.status(200).json({ message: "Preorder updated" });
+  } catch (error) {
+    res.status(500).json({ message: "Error updating preorder", error: error.message });
+  }
+};
+
+//Delete a preorder
+const deletePreorder = async (req, res) => {
+  try {
+    const { id } = req.params;
+    await Preorder.findByIdAndDelete(id);
+    await PreorderProduct.deleteMany({ preorderID: id }); // Delete associated products
+    res.status(200).json({ message: "Preorder deleted" });
+  } catch (error) {
+    res.status(500).json({ message: "Error deleting preorder", error: error.message });
+  }
+};
+
+
 module.exports = {
   getPreordersByTruck,
   verifyPreorder,
@@ -425,4 +484,7 @@ module.exports = {
   getAllPreorders,
   getPreorderById,
   createPreorder,
+  getPreordersByCustomer,
+  editPreorder, 
+  deletePreorder,
 };

@@ -1,3 +1,4 @@
+// Backend/Model/DailyLoadingModel.js
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
@@ -36,6 +37,11 @@ const dailyLoadingSchema = new Schema(
           required: true,
         },
         quantity: { type: Number, required: true },
+        unit: {
+          type: String,
+          enum: ["kg", "g", "nos", "pcs", "bunch"],
+          default: "pcs",
+        },
       },
     ],
 
@@ -55,5 +61,7 @@ const dailyLoadingSchema = new Schema(
 // Prevent duplicate truck assignments on same date
 dailyLoadingSchema.index({ truckID: 1, date: 1 }, { unique: true });
 // Safe model creation
-const DailyLoading = mongoose.models.DailyLoading || mongoose.model("DailyLoading", dailyLoadingSchema);
+const DailyLoading =
+  mongoose.models.DailyLoading ||
+  mongoose.model("DailyLoading", dailyLoadingSchema);
 module.exports = DailyLoading;
