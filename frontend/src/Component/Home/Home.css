@@ -1,32 +1,18 @@
 .home-post-banner {
-  width: 1343px;
-  height: 500px; 
-  background-image: url('./HomePost.png'); 
+  width: 100%;                 /* Responsive: use all available width */
+  max-width: 1345px;           /* Prevents overflowing on large screens */
+  height: 500px;
+  background-image: url('./HomePost.png');
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
   margin-left: 50%;
   transform: translateX(-50%);
-  position: relative;            /* Enable positioning children absolutely */
+  position: relative;
   display: flex;
-  align-items: flex-end;         /* Align children at the bottom */
-  justify-content: center;       /* Center children horizontally */
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 16px;         /* theme.borderRadius.xl */
+  box-shadow: 0 2px 8px rgba(0,0,0,0.10); /* theme.shadow */
 }
 
-.order-now-btn {
-  margin-bottom: 32px;           /* Space from bottom of the banner */
-  padding: 10px 26px;
-  font-size: 1.1em;
-  color: #fff;
-  background-color: #11b851;
-  border: 3px, solid, #036336;
-  border-radius: 6px;
-  text-decoration: none;
-  font-weight: 600;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-  cursor: pointer;
-  z-index: 2;                   /* Make sure it's on top */
-}
-.order-now-btn:hover {
-  background-color: #036336;
-}
