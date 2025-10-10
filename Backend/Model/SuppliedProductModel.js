@@ -10,6 +10,6 @@ const suppliedProductSchema = new Schema({
 // Ensure uniqueness for combination (a supplier supplies a specific product once per entry)
 suppliedProductSchema.index({ supplierID: 1, productID: 1 }, { unique: true });
 
-const SuppliedProduct = mongoose.model('SuppliedProduct', suppliedProductSchema);
+const SuppliedProduct =  mongoose.models.SuppliedProduct || mongoose.model('SuppliedProduct', suppliedProductSchema);
 
 module.exports = SuppliedProduct;

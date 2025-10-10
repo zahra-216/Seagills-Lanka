@@ -1,0 +1,41 @@
+.category-bar {
+  display: flex;
+  justify-content: center;
+  gap: 36px;
+  margin: 28px 0 32px 0;
+}
+
+.category-item {
+  text-align: center;
+  cursor: pointer;
+}
+
+.category-circle {
+  width: 100px;
+  height: 100px;
+  background: #ffffff;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 6px rgba(40,160,120,0.12);
+  border-color: aquamarine;
+}
+
+.category-item.selected .category-circle {
+  box-shadow: 0 0 0 3px #37babe;
+}
+
+.category-circle img {
+  width: 70px;
+  height: 70px;
+  object-fit: contain;
+}
+
+.category-name {
+  font-size: 1.5em;
+  font-weight: 530;
+  margin-top: 4px;
+  color: #070707;
+}

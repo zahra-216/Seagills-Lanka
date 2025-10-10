@@ -1,0 +1,10 @@
+.products-container {
+  padding: 28px 46px;   /* Adds space up and side */
+}
+
+.products-row {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
