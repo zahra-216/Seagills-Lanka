@@ -1,4 +1,4 @@
-// frontend/src/components/Modal.jsx
+// frontend/src/Component/Modal.jsx
 import React from "react";
 import styled from "styled-components";
 import theme from "../styles/theme";
