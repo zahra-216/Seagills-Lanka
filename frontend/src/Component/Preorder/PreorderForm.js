@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useCart } from './CartContext'; 
 import './PreorderForm.css';
 
 function PreorderForm() {
@@ -15,25 +16,74 @@ function PreorderForm() {
   const [paymentOption, setPaymentOption] = useState('cash');
   const [error, setError] = useState('');
 
-  // Handle form submission
-  const handleSubmit = (e) => {
+  // Get token and userId from localStorage for API use
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const token = localStorage.getItem('token');
+
+  // Get cart items from context
+  const { cartItems, clearCart } = useCart();
+
+  // Prepare products array for backend (change item.id to item._id if needed!)
+  const products = cartItems.map(item => ({
+    productID: item.id,    // use item._id if your cart uses that key
+    quantity: item.quantity
+  }));
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!address || !deliveryDate || !paymentOption) {
       setError('Please fill out all fields');
       return;
     }
+    if (!products.length) {
+      setError('Cart is empty.');
+      return;
+    }
+    if (!user.id) {
+      setError('User not found, please log in.');
+      return;
+    }
 
-    // Redirect to a confirmation page, passing order info in state
-    navigate('/preorder', {
-      state: {
-        totalAmount,
-        orderDate,
-        address,
-        deliveryDate,
-        paymentOption
+    const preorderData = {
+      registeredCustomerID: user.id, // use user._id if that's your schema
+      address,
+      products,
+      orderDate: orderDate || new Date(),
+      deliveryDate,
+      paymentOption
+    };
+
+    try {
+      const response = await fetch('http://localhost:5000/api/preorders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(preorderData)
+      });
+
+      if (!response.ok) {
+        const result = await response.json();
+        setError(result.message || 'Failed to place preorder.');
+        return;
       }
-    });
+
+      clearCart(); // optionally clear cart on success
+      navigate('/preorder', {
+        state: {
+          totalAmount,
+          orderDate,
+          address,
+          deliveryDate,
+          paymentOption
+        }
+      });
+
+    } catch (err) {
+      setError('Network error.');
+    }
   };
 
   return (
