@@ -16,11 +16,13 @@ function Home() {
     <div>
       {/* Post Banner */}
       <div className="home-post-banner"></div>
+      <br></br><br></br>
 
       {/* Categories Section */}
       <h2 style={{ textAlign: "center" }}>Categories</h2>
       <CategoryBar onSelect={handleCategorySelect} />
-
+      <br></br>
+      
       {/* Products Section */}
       <h2>Products</h2>
       <Products /> 

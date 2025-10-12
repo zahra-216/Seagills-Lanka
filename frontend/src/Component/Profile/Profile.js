@@ -20,8 +20,7 @@ function Profile({ userId, token }) {
   const actualUserId = userId || JSON.parse(localStorage.getItem("user"))?.id;
   const actualToken = token || localStorage.getItem("token");
 
-  // 🔹 Added: Get User from localStorage
-  const user = JSON.parse(localStorage.getItem("user")); // NEW
+  const user = JSON.parse(localStorage.getItem("user"));
 
   useEffect(() => {
     async function fetchPreorders() {
@@ -121,20 +120,27 @@ function Profile({ userId, token }) {
     }
   }
 
+  // ----- Helper: Calculate updated total price in modal -----
+  function getEditTotalAmount() {
+    return editProducts.reduce(
+      (sum, prod) =>
+        sum +
+        (prod.productID.price ? Number(prod.productID.price) : 0) *
+          (prod.newQuantity ? Number(prod.newQuantity) : 0),
+      0
+    );
+  }
+
   // ----- RENDER -----
   return (
     <div className="profile-container">
-      {/* 🔹 Added greeting for left/top corner */}
+      {/* Greeting */}
       <div className="profile-greeting">
-        {user
-          ? `Hello, ${user.username}!`
-          : "Hello!"}
+        {user ? `Hello, ${user.username}!` : "Hello!"}
       </div>
-
       <h2 className="profile-title">Your Preorders</h2>
       {loading && <p className="profile-loading">Loading...</p>}
       {error && <p className="profile-error">{error}</p>}
-
       {!loading && !error && (
         <>
           {preorders.length === 0 ? (
@@ -200,7 +206,7 @@ function Profile({ userId, token }) {
           <div className="modal">
             <p>Are you sure you want to delete this preorder?</p>
             <button onClick={confirmDelete}>Yes</button>
-            <button onClick={() => setShowDeleteConfirm(false)}>Cancel</button>
+            <button onClick={() => setShowDeleteConfirm(false)}>No</button>
           </div>
         </div>
       )}
@@ -223,7 +229,8 @@ function Profile({ userId, token }) {
               <ul>
                 {editProducts.map((prod, idx) => (
                   <li key={prod._id}>
-                    {prod.productID.productName}{" "}
+                    {/* Show line total as price * quantity */}
+                    {prod.productID.productName} (Rs. {(Number(prod.productID.price) * Number(prod.newQuantity)).toFixed(2)})
                     <input
                       type="number"
                       min="1"
@@ -233,6 +240,9 @@ function Profile({ userId, token }) {
                   </li>
                 ))}
               </ul>
+              <div style={{ marginTop: "12px", fontWeight: 600 }}>
+                Total Price: Rs. {getEditTotalAmount().toFixed(2)}
+              </div>
             </div>
             <button onClick={handleEditSave}>Save Changes</button>
             <button onClick={() => setShowEditModal(false)}>Cancel</button>
