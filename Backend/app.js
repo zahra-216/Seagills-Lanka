@@ -1,3 +1,4 @@
+// Backend/app.js
 //uEAo9r3DN1CqWCJZ
 
 // Dependencies
@@ -9,6 +10,9 @@ const path = require("path");
 require('dotenv').config();
 
 const app = express(); // create express app instance
+
+const cors = require("cors");
+app.use(cors());
 
 // Body parser middleware
 app.use(express.json());
@@ -40,29 +44,29 @@ const truckRouteRouter = require("./Route/TruckRouteRoute");
 const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
 const supplierRoutes = require("./Route/SupplierRoute");
 const productRouter = require("./Route/ProductRoute");
-// const driverRouter = require("./Route/DriverRoute");
-// const dailyLoadingRouter = require("./Route/DailyLoadingRoute");
-// const assignedTruckRouter = require("./Route/AssignedTruckRoute");
-// const preorderRouter = require("./Route/PreorderRoute");
+const driverRouter = require("./Route/DriverRoute");
+const dailyLoadingRouter = require("./Route/DailyLoadingRoute");
+const assignedTruckRouter = require("./Route/AssignedTruckRoute");
+const preorderRouter = require("./Route/PreorderRoute");
 const enrouteOrderRouter = require("./Route/EnrouteOrderRoute");
-// const paymentRouter = require("./Route/PaymentRoute");
+const paymentRouter = require("./Route/PaymentRoute");
 const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
 
 app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
-app.use("/trucks", truckRouter);
+app.use("/api/trucks", truckRouter);
 app.use("/branches", branchRouter);
 app.use("/routes", routeRouter);
 app.use("/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
 app.use("/api/products", productRouter);
-//app.use("/api/drivers", driverRouter);
-//app.use("/api/daily-loadings", dailyLoadingRouter);
-//app.use("/api/assigned-trucks", assignedTruckRouter);
-//app.use("/api/preorders", preorderRouter);
+app.use("/api/drivers", driverRouter);
+app.use("/api/daily-loadings", dailyLoadingRouter);
+app.use("/api/assigned-trucks", assignedTruckRouter);
+app.use("/api/preorders", preorderRouter);
 app.use("/api/enroute-orders", enrouteOrderRouter);
-//app.use("/api/payments", paymentRouter);
+app.use("/api/payments", paymentRouter);
 app.use("/api/route", orsRoute); // ORS route
 
 // Track connected users

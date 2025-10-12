@@ -1,3 +1,4 @@
+// Backend/Route/TruckRouteRoute.js
 const express = require("express");
 const router = express.Router();
 
@@ -6,7 +7,9 @@ const {
   getTruckRouteById,
   getAllTruckRoutes,
   updateTruckRoute,
-  deleteTruckRoute
+  deleteTruckRoute,
+  getSchedulesByTruck,
+  getSchedulesByDate,
 } = require("../Controller/TruckRouteController");
 
 // CREATE a new truck-route
@@ -23,5 +26,11 @@ router.put("/:id", updateTruckRoute);
 
 // DELETE truck-route by ID
 router.delete("/:id", deleteTruckRoute);
+
+// GET schedules by truck ID
+router.get("/truck/:truckID", getSchedulesByTruck);
+
+// GET schedules by date
+router.get("/date/:date", getSchedulesByDate);
 
 module.exports = router;

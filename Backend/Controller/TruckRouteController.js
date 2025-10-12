@@ -1,20 +1,54 @@
+// Backend/Controller/TruckRouteController.js
 const TruckRoute = require("../Model/TruckRouteModel");
+const Truck = require("../Model/TruckModel");
+const Route = require("../Model/RouteModel");
 
 // CREATE: Insert a new truck-route assignment
 const createTruckRoute = async (req, res, next) => {
   try {
     const { truckID, routeID, date, startTime, endTime } = req.body;
 
+    // Validate truck exists
+    const truck = await Truck.findById(truckID);
+    if (!truck) {
+      return res.status(404).json({
+        message: "Truck not found",
+      });
+    }
+
+    // Validate route exists
+    const route = await Route.findById(routeID);
+    if (!route) {
+      return res.status(404).json({
+        message: "Route not found",
+      });
+    }
+
+    // Check if truck already has schedule for this date
+    const existingSchedule = await TruckRoute.findOne({
+      truckID,
+      date: new Date(date),
+    });
+
+    if (existingSchedule) {
+      return res.status(400).json({
+        message: "Truck already has a schedule for this date",
+      });
+    }
+
+    // Create new truck schedule
     const truckRoute = new TruckRoute({
       truckID,
       routeID,
-      date,
+      date: new Date(date),
       startTime,
-      endTime
+      endTime,
     });
 
     await truckRoute.save();
-    return res.status(201).json({ message: "TruckRoute created successfully", truckRoute });
+    return res
+      .status(201)
+      .json({ message: "TruckRoute created successfully", truckRoute });
   } catch (err) {
     next(err);
   }
@@ -27,10 +61,11 @@ const getTruckRouteById = async (req, res, next) => {
       .populate("truckID")
       .populate({
         path: "routeID",
-        populate: { path: "branchID" } // populate branch info in route
+        populate: { path: "branchID" }, // populate branch info in route
       });
 
-    if (!truckRoute) return res.status(404).json({ message: "TruckRoute not found" });
+    if (!truckRoute)
+      return res.status(404).json({ message: "TruckRoute not found" });
     return res.status(200).json(truckRoute);
   } catch (err) {
     next(err);
@@ -44,8 +79,9 @@ const getAllTruckRoutes = async (req, res, next) => {
       .populate("truckID")
       .populate({
         path: "routeID",
-        populate: { path: "branchID" }
-      });
+        populate: { path: "branchID" },
+      })
+      .sort({ date: -1 }); // Latest first
     return res.status(200).json(truckRoutes);
   } catch (err) {
     next(err);
@@ -59,7 +95,9 @@ const updateTruckRoute = async (req, res, next) => {
     const updateData = {};
     if (truckID) updateData.truckID = truckID;
     if (routeID) updateData.routeID = routeID;
-    if (date) updateData.date = date;
+    if (date) {
+      updateData.date = new Date(date);
+    }
     if (startTime) updateData.startTime = startTime;
     if (endTime) updateData.endTime = endTime;
 
@@ -69,8 +107,11 @@ const updateTruckRoute = async (req, res, next) => {
       { new: true, runValidators: true }
     );
 
-    if (!truckRoute) return res.status(404).json({ message: "TruckRoute not found" });
-    return res.status(200).json({ message: "TruckRoute updated successfully", truckRoute });
+    if (!truckRoute)
+      return res.status(404).json({ message: "TruckRoute not found" });
+    return res
+      .status(200)
+      .json({ message: "TruckRoute updated successfully", truckRoute });
   } catch (err) {
     next(err);
   }
@@ -80,10 +121,72 @@ const updateTruckRoute = async (req, res, next) => {
 const deleteTruckRoute = async (req, res, next) => {
   try {
     const truckRoute = await TruckRoute.findByIdAndDelete(req.params.id);
-    if (!truckRoute) return res.status(404).json({ message: "TruckRoute not found" });
-    return res.status(200).json({ message: "TruckRoute deleted successfully", truckRoute });
+    if (!truckRoute)
+      return res.status(404).json({ message: "TruckRoute not found" });
+    return res
+      .status(200)
+      .json({ message: "TruckRoute deleted successfully", truckRoute });
   } catch (err) {
     next(err);
+  }
+};
+
+// Get schedules by truck (for specific truck view)
+const getSchedulesByTruck = async (req, res) => {
+  try {
+    const { truckId } = req.params;
+
+    const schedules = await TruckRoute.find({ truckID: truckId })
+      .populate("routeID", "start end branchID")
+      .sort({ date: -1 });
+
+    res.status(200).json({
+      success: true,
+      message: "Truck schedules retrieved successfully",
+      truckId,
+      count: schedules.length,
+      schedules,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error retrieving truck schedules",
+      error: error.message,
+    });
+  }
+};
+
+// Get schedules by date (for daily operations)
+const getSchedulesByDate = async (req, res) => {
+  try {
+    const { date } = req.params;
+
+    // Set date range for the entire day
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    const schedules = await TruckRoute.find({
+      date: { $gte: startOfDay, $lte: endOfDay },
+    })
+      .populate("truckID", "plateNo colour")
+      .populate("routeID", "start end branchID");
+
+    res.status(200).json({
+      success: true,
+      message: "Daily schedules retrieved successfully",
+      date: date,
+      count: schedules.length,
+      schedules,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error retrieving daily schedules",
+      error: error.message,
+    });
   }
 };
 
@@ -93,4 +196,6 @@ module.exports = {
   getAllTruckRoutes,
   updateTruckRoute,
   deleteTruckRoute,
+  getSchedulesByTruck,
+  getSchedulesByDate,
 };

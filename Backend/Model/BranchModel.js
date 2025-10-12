@@ -21,7 +21,6 @@ const branchSchema = new Schema({
 
 // Create 2dsphere index for geospatial queries
 branchSchema.index({ location: '2dsphere' });
-
-const Branch = mongoose.model('Branch', branchSchema);
-
+// Safe model creation to prevent OverwriteModelError
+const Branch = mongoose.models.Branch || mongoose.model('Branch', branchSchema);
 module.exports = Branch;

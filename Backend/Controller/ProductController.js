@@ -1,19 +1,39 @@
+// Backend/Controller/ProductController.js
 const Product = require("../Model/ProductModel");
 const Truck = require("../Model/TruckModel");
 const { DeliveryCoordinator } = require("../Model/UserModel");
 const mongoose = require("mongoose"); // import mongoose for ObjectId validation
 
+// Helper function to add a formatted displayPrice to a product object
+const formatProductForDisplay = (product) => {
+  const productObject = product.toObject();
+  return {
+    ...productObject,
+    displayPrice: `Rs. ${productObject.price} per ${productObject.unit}`,
+  };
+};
+
+// Define the valid units centrally for consistency
+const VALID_UNITS = ["kg", "g", "nos", "pcs", "bunch"];
+
 // CRUD methods for Product management
 // CREATE - Add new product
 const createProduct = async (req, res) => {
   try {
-    const { productName, productDescription, category, price } = req.body;
+    const {
+      productName,
+      productDescription,
+      category,
+      price,
+      weightInKg,
+      unit,
+    } = req.body;
 
     // Validation: Check required fields
-    if (!productName || !price) {
+    if (!productName || !price || !unit || !category) {
       return res.status(400).json({
         success: false,
-        message: "Product name and price are required",
+        message: "Product name and price, unit, and category are required",
       });
     }
 
@@ -25,9 +45,30 @@ const createProduct = async (req, res) => {
       });
     }
 
+    // Validation: Check if unit is valid
+    if (!VALID_UNITS.includes(unit.trim().toLowerCase())) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid unit. Allowed units are: ${VALID_UNITS.join(", ")}`,
+      });
+    }
+
+    // Validation: Check weightInKg if provided
+    if (weightInKg !== undefined && (isNaN(weightInKg) || weightInKg < 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "Weight must be a non-negative number",
+      });
+    }
+
     // Validation: Check if product name already exists (case-insensitive)
+    // Escape special regex characters in the product name
+    const escapedProductName = productName
+      .trim()
+      .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
     const existingProduct = await Product.findOne({
-      productName: { $regex: new RegExp("^" + productName.trim() + "$", "i") },
+      productName: { $regex: new RegExp("^" + escapedProductName + "$", "i") },
     });
 
     if (existingProduct) {
@@ -37,12 +78,14 @@ const createProduct = async (req, res) => {
       });
     }
 
-    // Create new product
+    // Create new product (only if no duplicate found)
     const newProduct = new Product({
       productName: productName.trim(),
       productDescription: productDescription ? productDescription.trim() : "",
       category: category ? category.trim() : "",
       price: parseFloat(price),
+      weightInKg: weightInKg ? parseFloat(weightInKg) : 0,
+      unit: unit.trim(),
     });
 
     const savedProduct = await newProduct.save();
@@ -61,40 +104,32 @@ const createProduct = async (req, res) => {
   }
 };
 
-// READ - Get single product by ID
+// Get all products
+// @route GET /api/products
+const getProducts = async (req, res) => {
+  try {
+    const products = await Product.find(); // fetch all products
+    const formattedProducts = products.map(formatProductForDisplay);
+    res.json(formattedProducts);
+  } catch (err) {
+    res.status(500).json({ message: "Server Error", error: err.message });
+  }
+};
+
+//Get single product by ID
+// @route GET /api/products/:id
 const getProductById = async (req, res) => {
   try {
-    const { id } = req.params;
-
-    // Validation: Check if ID is valid MongoDB ObjectId
-    if (!mongoose.Types.ObjectId.isValid(id)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid product ID format",
-      });
-    }
-
-    // Find product by ID
-    const product = await Product.findById(id);
+    const product = await Product.findById(req.params.id);
 
     if (!product) {
-      return res.status(404).json({
-        success: false,
-        message: "Product not found",
-      });
+      return res.status(404).json({ message: "Product not found" });
     }
 
-    res.status(200).json({
-      success: true,
-      message: "Product retrieved successfully",
-      product,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error retrieving product",
-      error: error.message,
-    });
+    const formattedProduct = formatProductForDisplay(product);
+    res.json(formattedProduct);
+  } catch (err) {
+    res.status(500).json({ message: "Server Error", error: err.message });
   }
 };
 
@@ -102,7 +137,17 @@ const getProductById = async (req, res) => {
 const updateProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    const { productName, productDescription, category, price } = req.body;
+    const {
+      productName,
+      productDescription,
+      category,
+      price,
+      weightInKg,
+      unit,
+      productImage,
+    } = req.body;
+
+    const updateData = {};
 
     // Validation: Check if ID is valid MongoDB ObjectId
     if (!mongoose.Types.ObjectId.isValid(id)) {
@@ -120,11 +165,23 @@ const updateProduct = async (req, res) => {
       });
     }
 
+    // Validation: Check if unit is valid (if provided)
+    if (unit && !VALID_UNITS.includes(unit.trim().toLowerCase())) {
+      return res.status(400).json({
+        success: false,
+        message: `Invalid unit. Allowed units are: ${VALID_UNITS.join(", ")}`,
+      });
+    }
+
     // Validation: Check if product name already exists (excluding current product)
     if (productName) {
+      const escapedProductName = productName
+        .trim()
+        .replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
       const existingProduct = await Product.findOne({
         productName: {
-          $regex: new RegExp("^" + productName.trim() + "$", "i"),
+          $regex: new RegExp("^" + escapedProductName + "$", "i"),
         },
         _id: { $ne: id }, // Exclude current product from check
       });
@@ -138,12 +195,15 @@ const updateProduct = async (req, res) => {
     }
 
     // Prepare update data (only include fields that were provided)
-    const updateData = {};
     if (productName) updateData.productName = productName.trim();
     if (productDescription !== undefined)
       updateData.productDescription = productDescription.trim();
     if (category !== undefined) updateData.category = category.trim();
     if (price !== undefined) updateData.price = parseFloat(price);
+    if (weightInKg !== undefined)
+      updateData.weightInKg = parseFloat(weightInKg);
+    if (unit) updateData.unit = unit.trim().toLowerCase();
+    if (productImage !== undefined) updateData.productImage = productImage;
 
     // Update the product
     const updatedProduct = await Product.findByIdAndUpdate(id, updateData, {
@@ -209,43 +269,22 @@ const deleteProduct = async (req, res) => {
   }
 };
 
-// Get all products (for loading selection dropdown)
-const getAllProducts = async (req, res) => {
-  try {
-    const products = await Product.find().select(
-      "productName productDescription category price"
-    );
-
-    res.status(200).json({
-      success: true,
-      message: "Products retrieved successfully",
-      count: products.length,
-      products,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: "Error retrieving products",
-      error: error.message,
-    });
-  }
-};
-
 // Get products by category (for organizing loading)
 const getProductsByCategory = async (req, res) => {
   try {
     const { category } = req.params;
 
     const products = await Product.find({ category }).select(
-      "productName productDescription category price"
+      "productName productDescription category price unit"
     );
+    const formattedProducts = products.map(formatProductForDisplay);
 
     res.status(200).json({
       success: true,
       message: `Products in ${category} category retrieved successfully`,
       category,
       count: products.length,
-      products,
+      products: formattedProducts,
     });
   } catch (error) {
     res.status(500).json({
@@ -276,14 +315,16 @@ const searchProducts = async (req, res) => {
     // Search ONLY in productName and category
     const products = await Product.find({
       $or: [{ productName: searchRegex }, { category: searchRegex }],
-    }).select("productName productDescription category price");
+    }).select("productName productDescription category price unit");
+
+    const formattedProducts = products.map(formatProductForDisplay);
 
     res.status(200).json({
       success: true,
       message: `Search results for "${query.trim()}" in product names and categories`,
       searchQuery: query.trim(),
       count: products.length,
-      products,
+      products: formattedProducts,
     });
   } catch (error) {
     res.status(500).json({
@@ -361,10 +402,10 @@ const getProductStatistics = async (req, res) => {
     // Get products with highest and lowest prices
     const highestPricedProduct = await Product.findOne()
       .sort({ price: -1 })
-      .select("productName price");
+      .select("productName price unit");
     const lowestPricedProduct = await Product.findOne()
       .sort({ price: 1 })
-      .select("productName price");
+      .select("productName price unit");
 
     // Format response
     const statistics = {
@@ -380,8 +421,12 @@ const getProductStatistics = async (req, res) => {
       },
       categoryBreakdown: categoryStats,
       priceExtremes: {
-        highestPriced: highestPricedProduct,
-        lowestPriced: lowestPricedProduct,
+        highestPriced: highestPricedProduct
+          ? formatProductForDisplay(highestPricedProduct)
+          : null,
+        lowestPriced: lowestPricedProduct
+          ? formatProductForDisplay(lowestPricedProduct)
+          : null,
       },
     };
 
@@ -400,13 +445,13 @@ const getProductStatistics = async (req, res) => {
 };
 
 module.exports = {
-  createProduct,
+  getProducts,
   getProductById,
+  createProduct,
   updateProduct,
   deleteProduct,
-  getAllProducts,
-  getProductsByCategory,
   searchProducts,
+  getProductsByCategory,
   getProductCategories,
   getProductStatistics,
 };
