@@ -25,7 +25,7 @@ import PreorderForm from "./Component/Preorder/PreorderForm";
 import Layout from "./Component/Layout/Layout";
 import Preorder from "./Component/Preorder/Preorder";
 import Profile from "./Component/Profile/Profile";
-import CoordinatorDashboard from './components/coordinator/CoordinatorDashboard';
+import CoordinatorDashboard_Enroute from './components/coordinator/CoordinatorDashboard_Enroute';
 import AcceptRejectRequests from './components/coordinator/AcceptRejectRequests';
 import CoordinatorNotifications from './components/coordinator/CoordinatorNotifications';
 import RequestStatusCheck from './components/customer/RequestStatusCheck';
@@ -53,204 +53,70 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
 function App() {
   return (
+    // <CartProvider> is the outermost wrapper
     <CartProvider>
-      <Routes>
-        <Route
-          path="/"
-          element={
-            <Layout>
-              <Home />
-            </Layout>
-          }
-        />
-        <Route
-          path="/login"
-          element={
-            <Layout>
-              <Login />
-            </Layout>
-          }
-        />
-        <Route
-          path="/register"
-          element={
-            <Layout>
-              <Register />
-            </Layout>
-          }
-        />
-        <Route
-          path="/products"
-          element={
-            <Layout>
-              <Products />
-            </Layout>
-          }
-        />
-        <Route
-          path="/products/:id"
-          element={
-            <Layout>
-              <ProductDetails />
-            </Layout>
-          }
-        />
-        <Route
-          path="/preorder-form"
-          element={
-            <Layout>
-              <PreorderForm />
-            </Layout>
-          }
-        />
-        <Route
-          path="/preorder"
-          element={
-            <Layout>
-              <Preorder />
-            </Layout>
-          }
-        />
-        <Route
-          path="/cart"
-          element={
-            <Layout>
-              <Cart />
-            </Layout>
-          }
-        />
-        <Route
-          path="/profile"
-          element={
-            <Layout>
-              <Profile />
-            </Layout>
-          }
-        />
-
-        {/* Admin Routes - Protected */}
-        <Route
-          path="/admin-dashboard"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <AdminDashboard />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/admin/assign-truck"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <TruckAssignment />
-            </ProtectedRoute>
-          }
-        />
-
-        <Route
-          path="/admin/schedules"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <SetSchedules />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Delivery Coordinator Routes - Protected */}
-        <Route
-          path="/coordinator-dashboard"
-          element={
-            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <CoordinatorDashboard />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/daily-loading"
-          element={
-            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <DailyLoading />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/verify-orders"
-          element={
-            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <VerifyOrders />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/en-route-orders"
-          element={
-            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <EnRouteOrders />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/update-payments"
-          element={
-            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <UpdatePayments />
-            </ProtectedRoute>
-          }
-        />
-
-        {/* Redirect unknown paths to Home */}
-        <Route path="*" element={<Navigate to="/" />} />
-      </Routes>
-          <Router>
+      
+      {/* 2. <Router> tag REMOVED. This component is now wrapped by <BrowserRouter> in index.js */}
       <div className="App">
         <main className="main-content">
+          
+          {/* <Routes> is the container for all <Route> elements */}
           <Routes>
-            {/* Default route redirects to customer request form */}
-            <Route path="/" element={<Navigate to="/customer/request" />} />
 
-            {/* Customer Request Form */}
+            {/* === Group 1: Public/Layout Routes === */}
+            <Route path="/" element={<Layout><Home /></Layout>} />
+            <Route path="/login" element={<Layout><Login /></Layout>} />
+            <Route path="/register" element={<Layout><Register /></Layout>} />
+            <Route path="/products" element={<Layout><Products /></Layout>} />
+            <Route path="/products/:id" element={<Layout><ProductDetails /></Layout>} />
+            <Route path="/preorder-form" element={<Layout><PreorderForm /></Layout>} />
+            <Route path="/preorder" element={<Layout><Preorder /></Layout>} />
+            <Route path="/cart" element={<Layout><Cart /></Layout>} />
+            <Route path="/profile" element={<Layout><Profile /></Layout>} />
+
+            {/* === Group 2: Protected Admin Routes === */}
+            <Route path="/admin-dashboard" element={<ProtectedRoute allowedRoles={["Admin"]}><AdminDashboard /></ProtectedRoute>} />
+            <Route path="/admin/assign-truck" element={<ProtectedRoute allowedRoles={["Admin"]}><TruckAssignment /></ProtectedRoute>} />
+            <Route path="/admin/schedules" element={<ProtectedRoute allowedRoles={["Admin"]}><SetSchedules /></ProtectedRoute>} />
+            <Route path="/admin/reports" element={<ProtectedRoute allowedRoles={["Admin"]}><AdminReports /></ProtectedRoute>} />
+
+
+            {/* === Group 3: Protected Coordinator Routes === */}
+            <Route path="/coordinator-dashboard" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><CoordinatorDashboard /></ProtectedRoute>} />
+            <Route path="/daily-loading" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><DailyLoading /></ProtectedRoute>} />
+            <Route path="/verify-orders" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><VerifyOrders /></ProtectedRoute>} />
+            <Route path="/en-route-orders" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><EnRouteOrders /></ProtectedRoute>} />
+            <Route path="/update-payments" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><UpdatePayments /></ProtectedRoute>} />
+            <Route path="/coordinator/dashboard_enroute" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><CoordinatorDashboard_Enroute /></ProtectedRoute>} />
+            <Route path="/coordinator/requests" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><AcceptRejectRequests /></ProtectedRoute>} />
+            <Route path="/coordinator/notifications" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><CoordinatorNotifications /></ProtectedRoute>} />
+
+            {/* === Group 4: Customer/POS Utility Routes === */}
             <Route path="/customer/request" element={<CustomerRequestForm />} />
-         
-            {/* Add Delivery Note - with orderId parameter */}
             <Route path="/customer/add-note/:orderId" element={<AddDeliveryNote />} />
-
-            {/* Coordinator Dashboard */}
-            <Route path="/coordinator/dashboard" element={<CoordinatorDashboard />} />
-
-             {/* Accept/Reject Requests */}
-            <Route path="/coordinator/requests" element={<AcceptRejectRequests />} />
-          
-              {/* Coordinator Notifications */}
-            <Route path="/coordinator/notifications" element={<CoordinatorNotifications />} />
-
-            {/* Customer Status Check */}
             <Route path="/customer/status/:orderId" element={<RequestStatusCheck />} />
-            
-            {/* Admin Reports */}
-            <Route path="/admin/reports" element={<AdminReports />} />
-          
-            {/* Payment Integration */}
             <Route path="/pos/payment/:orderId" element={<PaymentIntegration />} />
-          
+
+            {/* === Catch-all/Redirect === */}
+            <Route path="*" element={<Navigate to="/" />} />
           </Routes>
-
         </main>
-
+        
         {/* Toast notifications */}
         <ToastContainer
-         position="top-right"
+          position="top-right"
           autoClose={3000} 
-         hideProgressBar={false}
+          hideProgressBar={false}
           newestOnTop={false}
           closeOnClick
           rtl={false}
           pauseOnFocusLoss
           draggable
-          pauseOnHover/>
+          pauseOnHover
+        />
       </div>
-    </Router>
+      {/* 2. </Router> tag REMOVED */}
     </CartProvider>
-    
   );
 }
 
