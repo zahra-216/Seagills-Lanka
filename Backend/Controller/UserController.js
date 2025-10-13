@@ -4,7 +4,6 @@ const jwt = require("jsonwebtoken");
 const mongoose = require("mongoose");
 const { User, DeliveryCoordinator, TruckDriver } = require("../Model/UserModel");
 const Branch = require("../Model/BranchModel");
-const mongoose = require("mongoose");
 
 // ------------------------
 // Register new user

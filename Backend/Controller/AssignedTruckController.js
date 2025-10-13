@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const AssignedTruck = require("../Model/AssignedTruckModel");
 const Truck = require("../Model/TruckModel");
-const { TruckDriver } = require("../Model/UserModel");
+const { TruckDriver, DeliveryCoordinator } = require("../Model/UserModel");
 
 // ----------------------
 // Assign a truck to a driver
@@ -19,17 +19,19 @@ const assignTruck = async (req, res) => {
     const assignment = new AssignedTruck({ truckID, driverID, deliveryCoordinatorID, date });
     await assignment.save();
 
-    // Update truck status
     truck.status = "assigned";
-    // When assigning truck to driver
-truck.currentLocation = branch.location; // or the driver’s starting point
-await truck.save();
+    await truck.save();
 
-    // Update driver assignment
     driver.assignedTruck = truckID;
     await driver.save();
 
-    res.status(201).json({ success: true, message: "Truck assigned successfully", assignment });
+    // Populate before returning
+    const populatedAssignment = await AssignedTruck.findById(assignment._id)
+      .populate("truckID")
+      .populate("driverID", "firstName lastName email telephone licenseNumber assignedTruck")
+      .populate("deliveryCoordinatorID");
+
+    res.status(201).json({ success: true, message: "Truck assigned successfully", assignment: populatedAssignment });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -45,14 +47,12 @@ const deleteAssignment = async (req, res) => {
     const assignment = await AssignedTruck.findByIdAndDelete(id);
     if (!assignment) return res.status(404).json({ message: "Assignment not found" });
 
-    // Reset truck status
     const truck = await Truck.findById(assignment.truckID);
     if (truck) {
       truck.status = "idle";
       await truck.save();
     }
 
-    // Reset driver assignment
     const driver = await TruckDriver.findById(assignment.driverID);
     if (driver) {
       driver.assignedTruck = null;
@@ -79,25 +79,17 @@ const getDriverTruck = async (req, res) => {
     const assignment = await AssignedTruck.findOne({
       driverID,
       date: { $gte: startOfDay, $lte: endOfDay }
-    }).populate({
-      path: "truckID",
-      select: "plateNo colour status currentLocation"
-    });
+    })
+      .populate("truckID")
+      .populate("driverID", "firstName lastName email telephone licenseNumber assignedTruck")
+      .populate("deliveryCoordinatorID");
 
-    if (!assignment) {
+    if (!assignment || !assignment.driverID) {
       return res.status(404).json({ success: false, message: "No assigned truck today" });
     }
 
-    // Optional: update driver.assignedTruck
-    const driver = await TruckDriver.findById(driverID);
-    if (driver) {
-      driver.assignedTruck = assignment.truckID._id;
-      await driver.save();
-    }
-
-    res.status(200).json({ success: true, truck: assignment.truckID });
+    res.status(200).json({ success: true, truck: assignment.truckID, driver: assignment.driverID });
   } catch (error) {
-    console.error(error);
     res.status(500).json({ success: false, message: error.message });
   }
 };
@@ -120,7 +112,10 @@ const getAllTrucks = async (req, res) => {
 const getAllAssignments = async (req, res) => {
   try {
     const assignments = await AssignedTruck.find()
-      .populate("truckID driverID deliveryCoordinatorID");
+      .populate("truckID")
+      .populate("driverID", "firstName lastName email telephone licenseNumber assignedTruck")
+      .populate("deliveryCoordinatorID");
+
     res.status(200).json({ success: true, assignments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -134,7 +129,10 @@ const getAssignmentsByCoordinator = async (req, res) => {
   try {
     const { coordinatorId } = req.params;
     const assignments = await AssignedTruck.find({ deliveryCoordinatorID: coordinatorId })
-      .populate("truckID driverID");
+      .populate("truckID")
+      .populate("driverID", "firstName lastName email telephone licenseNumber assignedTruck")
+      .populate("deliveryCoordinatorID");
+
     res.status(200).json({ success: true, assignments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -152,7 +150,10 @@ const getAssignmentsByDate = async (req, res) => {
     const end = new Date(d.setHours(23, 59, 59, 999));
 
     const assignments = await AssignedTruck.find({ date: { $gte: start, $lte: end } })
-      .populate("truckID driverID deliveryCoordinatorID");
+      .populate("truckID")
+      .populate("driverID", "firstName lastName email telephone licenseNumber assignedTruck")
+      .populate("deliveryCoordinatorID");
+
     res.status(200).json({ success: true, assignments });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -167,12 +168,19 @@ const updateAssignment = async (req, res) => {
     const { id } = req.params;
     const updateData = req.body;
 
-    const assignment = await AssignedTruck.findByIdAndUpdate(id, updateData, { new: true })
-      .populate("truckID driverID deliveryCoordinatorID");
-
-    if (!assignment) {
-      return res.status(404).json({ success: false, message: "Assignment not found" });
+    if (updateData.driverID) {
+      const driver = await TruckDriver.findById(updateData.driverID);
+      if (!driver) return res.status(404).json({ message: "Driver not found" });
+      driver.assignedTruck = updateData.truckID || null;
+      await driver.save();
     }
+
+    const assignment = await AssignedTruck.findByIdAndUpdate(id, updateData, { new: true })
+      .populate("truckID")
+      .populate("driverID", "firstName lastName email telephone licenseNumber assignedTruck")
+      .populate("deliveryCoordinatorID");
+
+    if (!assignment) return res.status(404).json({ success: false, message: "Assignment not found" });
 
     res.status(200).json({ success: true, assignment });
   } catch (error) {

@@ -110,6 +110,16 @@ export const userAPI = {
   getUserById: (id) => apiClient.get(`/users/${id}`),
 };
 
+// Branch API
+export const branchAPI = {
+  getAllBranches: () => apiClient.get("/branches"),
+  getBranchById: (id) => apiClient.get(`/branches/${id}`),
+  createBranch: (data) => apiClient.post("/branches", data),
+  updateBranch: (id, data) => apiClient.put(`/branches/${id}`, data),
+  deleteBranch: (id) => apiClient.delete(`/branches/${id}`),
+};
+
+
 // Product API
 export const productAPI = {
   getAllProducts: () => apiClient.get("/products"),
@@ -146,21 +156,19 @@ export const truckAPI = {
 };
 
 // Driver API
+// Driver API
 export const driverAPI = {
-  getAllDrivers: () => apiClient.get("/drivers"),
-  getDriverById: (id) => apiClient.get(`/drivers/${id}`),
-  createDriver: (data) => apiClient.post("/drivers", data),
-  updateDriver: (id, data) => apiClient.put(`/drivers/${id}`, data),
-  deleteDriver: (id) => apiClient.delete(`/drivers/${id}`),
+  getAllDrivers: () => apiClient.get("/users/truck-drivers"), // ensures /api prefix
+  getDriverById: (id) => apiClient.get(`/users/truck-drivers/${id}`),
+  updateDriver: (id, data) => apiClient.put(`/users/${id}`, data),
+  deleteDriver: (id) => apiClient.delete(`/users/${id}`),
 };
 
-// Route API
 export const routeAPI = {
-  getAllRoutes: () => baseClient.get("/routes"),
-  getRouteById: (id) => baseClient.get(`/routes/${id}`),
-  createRoute: (data) => baseClient.post("/routes", data),
-  updateRoute: (id, data) => baseClient.put(`/routes/${id}`, data),
-  deleteRoute: (id) => baseClient.delete(`/routes/${id}`),
+  getAllRoutes: () => apiClient.get("/routes"),
+  createRoute: (data) => apiClient.post("/routes", data),
+  updateRoute: (id, data) => apiClient.put(`/routes/${id}`, data),
+  deleteRoute: (id) => apiClient.delete(`/routes/${id}`),
 };
 
 // Truck Route (Schedule) API

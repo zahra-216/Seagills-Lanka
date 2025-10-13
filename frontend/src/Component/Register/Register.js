@@ -80,7 +80,7 @@ function Register() {
           <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
         </div>
         <div>
-          <label>Telephone:</label>
+          <label>Contact Number:</label>
           <input type="text" value={telephone} onChange={(e) => setTelephone(e.target.value)} required />
         </div>
         <div>

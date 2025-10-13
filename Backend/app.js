@@ -56,9 +56,9 @@ const orsRoute = require("./Route/ORSRoute"); // OpenRouteService
 app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/trucks", truckRouter);
-app.use("/branches", branchRouter);
-app.use("/routes", routeRouter);
-app.use("/truck-routes", truckRouteRouter);
+app.use("/api/branches", branchRouter);
+app.use("/api/routes", routeRouter);
+app.use("/api/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
 app.use("/api/drivers", driverRouter);

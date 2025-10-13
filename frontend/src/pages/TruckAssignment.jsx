@@ -4,12 +4,7 @@ import styled from "styled-components";
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
 import { FaTruck, FaPlus, FaEdit, FaTrash, FaTimes } from "react-icons/fa";
-import {
-  assignedTruckAPI,
-  truckAPI,
-  driverAPI,
-  userAPI,
-} from "../services/api";
+import { assignedTruckAPI, truckAPI, driverAPI, userAPI } from "../services/api";
 import Modal from "../Component/Modal";
 
 const TruckAssignment = () => {
@@ -36,7 +31,6 @@ const TruckAssignment = () => {
     message: "",
   });
 
-  // Remove body padding
   useEffect(() => {
     document.body.style.paddingTop = "0";
     return () => {
@@ -67,9 +61,7 @@ const TruckAssignment = () => {
   const fetchAssignments = async () => {
     try {
       const response = await assignedTruckAPI.getAllAssignments();
-      if (response.data.success) {
-        setAssignments(response.data.assignments);
-      }
+      if (response.data.success) setAssignments(response.data.assignments);
     } catch (err) {
       console.error("Error fetching assignments:", err);
     }
@@ -86,14 +78,12 @@ const TruckAssignment = () => {
 
   const fetchDrivers = async () => {
     try {
-      const response = await driverAPI.getAllDrivers();
-      if (response.data.drivers) {
-        setDrivers(response.data.drivers);
-      } else if (Array.isArray(response.data)) {
-        setDrivers(response.data);
-      } else {
-        setDrivers([]);
-      }
+      const res = await driverAPI.getAllDrivers();
+      console.log("Drivers response:", res.data);
+      const driversData = Array.isArray(res.data)
+        ? res.data
+        : res.data.drivers || res.data.data || [];
+      setDrivers(driversData);
     } catch (err) {
       console.error("Error fetching drivers:", err);
     }
@@ -102,19 +92,14 @@ const TruckAssignment = () => {
   const fetchCoordinators = async () => {
     try {
       const response = await userAPI.getAllDeliveryCoordinators();
-      if (response.data.coordinators) {
-        setCoordinators(response.data.coordinators);
-      }
+      setCoordinators(response.data.coordinators || []);
     } catch (err) {
       console.error("Error fetching coordinators:", err);
     }
   };
 
   const handleInputChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
   const handleSubmit = async (e) => {
@@ -125,21 +110,24 @@ const TruckAssignment = () => {
       !formData.driverID ||
       !formData.deliveryCoordinatorID
     ) {
-      setModal({
+      return setModal({
         isOpen: true,
         type: "error",
         title: "Missing Information",
         message: "Please fill in all fields",
       });
-      return;
     }
 
     try {
+      const payload = {
+        truckID: formData.truckID,
+        driverID: formData.driverID,
+        deliveryCoordinatorID: formData.deliveryCoordinatorID,
+        date: formData.date,
+      };
+
       if (editingId) {
-        const response = await assignedTruckAPI.updateAssignment(
-          editingId,
-          formData
-        );
+        const response = await assignedTruckAPI.updateAssignment(editingId, payload);
         if (response.data.success) {
           setModal({
             isOpen: true,
@@ -149,7 +137,7 @@ const TruckAssignment = () => {
           });
         }
       } else {
-        const response = await assignedTruckAPI.createAssignment(formData);
+        const response = await assignedTruckAPI.createAssignment(payload);
         if (response.data.success) {
           setModal({
             isOpen: true,
@@ -159,7 +147,6 @@ const TruckAssignment = () => {
           });
         }
       }
-
       resetForm();
       fetchAssignments();
     } catch (err) {
@@ -174,38 +161,40 @@ const TruckAssignment = () => {
   };
 
   const handleEdit = (assignment) => {
+    if (!assignment) return;
     setFormData({
-      truckID: assignment.truckID._id,
-      driverID: assignment.driverID._id,
-      deliveryCoordinatorID: assignment.deliveryCoordinatorID._id,
-      date: new Date(assignment.date).toISOString().split("T")[0],
+      truckID: assignment.truckID?._id || "",
+      driverID: assignment.driverID?._id || "",
+      deliveryCoordinatorID: assignment.deliveryCoordinatorID?._id || "",
+      date: assignment.date
+        ? new Date(assignment.date).toISOString().split("T")[0]
+        : new Date().toISOString().split("T")[0],
     });
-    setEditingId(assignment._id);
+    setEditingId(assignment._id || null);
     setShowForm(true);
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm("Are you sure you want to delete this assignment?")) {
-      try {
-        const response = await assignedTruckAPI.deleteAssignment(id);
-        if (response.data.success) {
-          setModal({
-            isOpen: true,
-            type: "success",
-            title: "Deleted",
-            message: "Assignment deleted successfully",
-          });
-          fetchAssignments();
-        }
-      } catch (err) {
-        console.error("Error deleting assignment:", err);
+    if (!window.confirm("Are you sure you want to delete this assignment?")) return;
+    try {
+      const response = await assignedTruckAPI.deleteAssignment(id);
+      if (response.data.success) {
         setModal({
           isOpen: true,
-          type: "error",
-          title: "Error",
-          message: "Failed to delete assignment",
+          type: "success",
+          title: "Deleted",
+          message: "Assignment deleted successfully",
         });
+        fetchAssignments();
       }
+    } catch (err) {
+      console.error("Error deleting assignment:", err);
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "Error",
+        message: "Failed to delete assignment",
+      });
     }
   };
 
@@ -220,13 +209,12 @@ const TruckAssignment = () => {
     setShowForm(false);
   };
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
+  const formatDate = (dateString) =>
+    new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
       month: "numeric",
       day: "numeric",
     });
-  };
 
   return (
     <PageContainer>
@@ -240,9 +228,7 @@ const TruckAssignment = () => {
 
       <Header>
         <LogoSection onClick={() => navigate("/admin-dashboard")}>
-          <Logo>
-            <FaTruck />
-          </Logo>
+          <Logo><FaTruck /></Logo>
           <BrandInfo>
             <BrandName>Seagills Lanka</BrandName>
             <BrandTagline>Delivery Management</BrandTagline>
@@ -281,11 +267,7 @@ const TruckAssignment = () => {
               <FormTitle>
                 <FaPlus /> {editingId ? "Edit" : "New"} Truck Assignment
               </FormTitle>
-              {showForm && (
-                <CloseButton onClick={resetForm}>
-                  <FaTimes />
-                </CloseButton>
-              )}
+              {showForm && <CloseButton onClick={resetForm}><FaTimes /></CloseButton>}
             </FormHeader>
 
             <form onSubmit={handleSubmit}>
@@ -301,8 +283,8 @@ const TruckAssignment = () => {
                     <option value="">Choose truck...</option>
                     {trucks.map((truck) => (
                       <option key={truck._id} value={truck._id}>
-                        {truck.plateNo}{" "}
-                        {truck.colour ? `- ${truck.colour}` : ""}
+                        {truck.plateNo || "Unnamed Truck"}
+                        {truck.colour ? ` - ${truck.colour}` : ""}
                       </option>
                     ))}
                   </Select>
@@ -336,7 +318,7 @@ const TruckAssignment = () => {
                     <option value="">Choose driver...</option>
                     {drivers.map((driver) => (
                       <option key={driver._id} value={driver._id}>
-                        {driver.driverName} - {driver.driverTelephone}
+                        {driver.firstName} {driver.lastName} ({driver.telephone})
                       </option>
                     ))}
                   </Select>
@@ -374,7 +356,6 @@ const TruckAssignment = () => {
 
         <AssignmentsSection>
           <SectionTitle>All Truck Assignments</SectionTitle>
-
           {loading ? (
             <LoadingText>Loading assignments...</LoadingText>
           ) : assignments.length === 0 ? (
@@ -394,15 +375,15 @@ const TruckAssignment = () => {
               <TableBody>
                 {assignments.map((assignment) => (
                   <TableRow key={assignment._id}>
-                    <TableCell>
-                      {assignment.truckID?.plateNo || "N/A"}
-                    </TableCell>
+                    <TableCell>{assignment.truckID?.plateNo || "N/A"}</TableCell>
                     <TableCell>
                       {assignment.deliveryCoordinatorID?.firstName}{" "}
                       {assignment.deliveryCoordinatorID?.lastName}
                     </TableCell>
                     <TableCell>
-                      {assignment.driverID?.driverName || "N/A"}
+                      {assignment.driverID
+                        ? `${assignment.driverID.firstName} ${assignment.driverID.lastName}`
+                        : "N/A"}
                     </TableCell>
                     <TableCell>{formatDate(assignment.date)}</TableCell>
                     <TableCell>
@@ -436,6 +417,11 @@ const TruckAssignment = () => {
     </PageContainer>
   );
 };
+
+//
+// --------------- Styled Components (unchanged) ---------------
+//
+
 
 // Styled Components
 const PageContainer = styled.div`

@@ -1,7 +1,7 @@
 // ------------------------
-// Initialize socket.io connection
+// Initialize Socket.IO connection
 // ------------------------
-const socket = io();
+const socket = io("http://localhost:5000"); // backend explicitly
 
 // ------------------------
 // Initialize map
@@ -14,11 +14,11 @@ L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
 }).addTo(map);
 
 // ------------------------
-// Marker + layer storage
+// Marker & layer storage
 // ------------------------
-const markers = {};        // user & branch markers
+const markers = {};        // user marker
 const branchMarkers = {};
-const truckMarkers = {};   // separate for trucks
+const truckMarkers = {};
 const routeLayers = {};
 const closestBranchBanner = document.getElementById("closest-branch-banner");
 let lastClosestBranchId = null;
@@ -61,26 +61,25 @@ function drawORSFeature(feature, style) {
 // ------------------------
 function getTruckPopupContent(truck) {
   let content = `
-    <b>Truck Number:</b> ${truck.truckNumber || truck.id}<br>
+    <b>Truck Number:</b> ${truck.truckNumber || truck._id}<br>
     <b>Colour:</b> ${truck.colour || 'N/A'}<br>
     <b>Status:</b> ${truck.status || 'idle'}<br>
   `;
 
-  // Only EN ROUTE trucks get "Request Order" button
   if (truck.status && (truck.status.toLowerCase() === "enroute" || truck.status.toLowerCase() === "assigned")) {
-    content += `<button class="request-order-btn" data-truck-id="${truck.truckID || truck.id}">
+    content += `<button class="request-order-btn" data-truck-id="${truck._id}">
                   Request Order
                 </button>`;
-}
+  }
 
   return content;
 }
 
 // ------------------------
-// Fetch branches
+// Fetch branches and create clickable markers
 // ------------------------
 let allBranches = [];
-fetch("/branches")
+fetch("/api/branches")
   .then(res => res.json())
   .then(branches => {
     allBranches = branches;
@@ -90,8 +89,9 @@ fetch("/branches")
       const marker = L.marker([lat, lon], { icon: branchIcon, title: branch.branchName }).addTo(map);
       branchMarkers[branch._id] = { marker, data: branch, latlng: L.latLng(lat, lon) };
 
+      // Clickable branch marker to show routes
       marker.on("click", () => {
-        fetch(`/routes?branchID=${branch._id}`)
+        fetch(`/api/routes?branchID=${branch._id}`)
           .then(res => res.json())
           .then(routes => showBranchRoutes(branch, routes))
           .catch(console.error);
@@ -99,8 +99,9 @@ fetch("/branches")
     });
 
     initGeolocation();
-    initTrucks(); // fetch trucks after branches
-  });
+    initTrucks(); // fetch and render all trucks
+  })
+  .catch(err => console.error("Error fetching branches:", err));
 
 // ------------------------
 // Geolocation
@@ -167,29 +168,37 @@ function handleUserPositionUpdate(coords) {
 }
 
 // ------------------------
-// Fetch and render trucks
+// Fetch and render all trucks
 // ------------------------
 function initTrucks() {
-  fetch("/trucks")
+  fetch("/api/trucks")
     .then(res => res.json())
     .then(trucks => {
       trucks.forEach(truck => {
-        const [lon, lat] = truck.currentLocation?.coordinates || [0, 0];
+        let coords = truck.currentLocation?.coordinates;
+
+        // fallback to branch coordinates or default
+        if (!coords || coords.length !== 2) {
+          const branch = allBranches.find(b => b._id === truck.branchID?._id);
+          coords = branch?.location?.coordinates || [79.8612, 6.9271];
+        }
+
+        const [lon, lat] = coords;
         const marker = L.marker([lat, lon], { icon: truckIcon })
           .addTo(map)
           .bindPopup(getTruckPopupContent(truck));
         truckMarkers[truck._id] = marker;
       });
     })
-    .catch(console.error);
+    .catch(err => console.error("Error fetching trucks:", err));
 }
 
 // ------------------------
 // Truck socket updates
 // ------------------------
 socket.on("update-truck-location", ({ truckID, lat, lon, status, truckNumber, colour }) => {
-  const truckData = { truckID, truckNumber, colour, status };
-  
+  const truckData = { _id: truckID, truckNumber, colour, status };
+
   if (truckMarkers[truckID]) {
     truckMarkers[truckID].setLatLng([lat, lon]);
     const popup = truckMarkers[truckID].getPopup();
@@ -209,7 +218,7 @@ document.addEventListener("click", (e) => {
   if (e.target && e.target.classList.contains("request-order-btn")) {
     const truckID = e.target.dataset.truckId;
     alert(`Request order clicked for truck: ${truckID}`);
-    // TODO: replace alert with actual API call to create preorder
+    // TODO: replace alert with API call
   }
 });
 

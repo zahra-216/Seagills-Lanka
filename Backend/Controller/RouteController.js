@@ -5,7 +5,6 @@ const Route = require("../Model/RouteModel");
 const createRoute = async (req, res, next) => {
   try {
     const { start, end, branchID } = req.body;
-    const { start, end, branchID } = req.body;
     const route = new Route({ start, end, branchID });
     await route.save();
     return res
