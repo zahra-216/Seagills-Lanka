@@ -1,6 +1,10 @@
 // frontend/src/App.js
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { ToastContainer } from 'react-toastify';
+import 'react-toastify/dist/ReactToastify.css';
+import CustomerRequestForm from './components/customer/CustomerRequestForm';
+import AddDeliveryNote from './components/customer/AddDeliveryNote';
 import "./App.css";
 
 // Pages / Components
@@ -24,6 +28,12 @@ import PreorderForm from "./Component/Preorder/PreorderForm";
 import Layout from "./Component/Layout/Layout";
 import Preorder from "./Component/Preorder/Preorder";
 import Profile from "./Component/Profile/Profile";
+import CoordinatorDashboard_Enroute from './components/coordinator/CoordinatorDashboard_Enroute';
+import AcceptRejectRequests from './components/coordinator/AcceptRejectRequests';
+import CoordinatorNotifications from './components/coordinator/CoordinatorNotifications';
+import RequestStatusCheck from './components/customer/RequestStatusCheck';
+import AdminReports from './components/admin/AdminReports';
+import PaymentIntegration from './components/pos/PaymentIntegration';
 import RouteManagement from "./pages/RouteManagement"; // <-- import it
 
 // Maps
@@ -65,58 +75,154 @@ const RoleRoute = ({ children, role }) => {
 // ------------------------
 function App() {
   return (
+    // <CartProvider> is the outermost wrapper
     <CartProvider>
       <Routes>
-        {/* Public Routes */}
-        <Route path="/" element={<Layout><Home /></Layout>} />
-        <Route path="/login" element={<Layout><Login /></Layout>} />
-        <Route path="/register" element={<Layout><Register /></Layout>} />
-        <Route path="/products" element={<Layout><Products /></Layout>} />
-        <Route path="/products/:id" element={<Layout><ProductDetails /></Layout>} />
-        <Route path="/preorder-form" element={<Layout><PreorderForm /></Layout>} />
-        <Route path="/preorder" element={<Layout><Preorder /></Layout>} />
-        <Route path="/cart" element={<Layout><Cart /></Layout>} />
-        <Route path="/profile" element={<Layout><Profile /></Layout>} />
-
-        {/* Admin Routes */}
-        <Route path="/admin-dashboard" element={<ProtectedRoute allowedRoles={["Admin"]}><AdminDashboard /></ProtectedRoute>} />
-        <Route path="/admin/assign-truck" element={<ProtectedRoute allowedRoles={["Admin"]}><TruckAssignment /></ProtectedRoute>} />
-        <Route path="/admin/schedules" element={<ProtectedRoute allowedRoles={["Admin"]}><SetSchedules /></ProtectedRoute>} />
-        <Route path="/admin/trucks" element={<ProtectedRoute allowedRoles={["Admin"]}><TruckManagement /></ProtectedRoute>} />
-
-        {/* Admin Map (No Layout, no navbar) */}
-        <Route path="/admin-map" element={<RoleRoute role="Admin"><AdminMap /></RoleRoute>} />
-
-        {/* Delivery Coordinator Routes */}
-        <Route path="/coordinator-dashboard" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><CoordinatorDashboard /></ProtectedRoute>} />
-        <Route path="/daily-loading" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><DailyLoading /></ProtectedRoute>} />
-        <Route path="/verify-orders" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><VerifyOrders /></ProtectedRoute>} />
-        <Route path="/en-route-orders" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><EnRouteOrders /></ProtectedRoute>} />
-        <Route path="/update-payments" element={<ProtectedRoute allowedRoles={["DeliveryCoordinator"]}><UpdatePayments /></ProtectedRoute>} />
-
-        {/* Driver Map (No Layout, no navbar) */}
-        {/* Optional: driverID param can be used if you want to filter trucks */}
-       <Route
-  path="/driver-map/:driverID"
-  element={
-    <RoleRoute role="TruckDriver">
-      <DriverMap />
-    </RoleRoute>
-  }
-/>
-
-        {/* Route Management */}
         <Route
-  path="/admin/routes"
-  element={
-    <ProtectedRoute allowedRoles={["Admin", "DeliveryCoordinator"]}>
-      <RouteManagement />
-    </ProtectedRoute>
-  }
-/>
+          path="/"
+          element={
+            <Layout>
+              <Home />
+            </Layout>
+          }
+        />
+        <Route
+          path="/login"
+          element={
+            <Layout>
+              <Login />
+            </Layout>
+          }
+        />
+        <Route
+          path="/register"
+          element={
+            <Layout>
+              <Register />
+            </Layout>
+          }
+        />
+        <Route
+          path="/products"
+          element={
+            <Layout>
+              <Products />
+            </Layout>
+          }
+        />
+        <Route
+          path="/products/:id"
+          element={
+            <Layout>
+              <ProductDetails />
+            </Layout>
+          }
+        />
+        <Route
+          path="/preorder-form"
+          element={
+            <Layout>
+              <PreorderForm />
+            </Layout>
+          }
+        />
+        <Route
+          path="/preorder"
+          element={
+            <Layout>
+              <Preorder />
+            </Layout>
+          }
+        />
+        <Route
+          path="/cart"
+          element={
+            <Layout>
+              <Cart />
+            </Layout>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <Layout>
+              <Profile />
+            </Layout>
+          }
+        />
 
-        {/* Redirect unknown paths */}
-        <Route path="*" element={<Navigate to="/" replace />} />
+        {/* Admin Routes - Protected */}
+        <Route
+          path="/admin-dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <AdminDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/assign-truck"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <TruckAssignment />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/schedules"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <SetSchedules />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Delivery Coordinator Routes - Protected */}
+        <Route
+          path="/coordinator-dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <CoordinatorDashboard />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/daily-loading"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <DailyLoading />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/verify-orders"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <VerifyOrders />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/en-route-orders"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <EnRouteOrders />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/update-payments"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <UpdatePayments />
+            </ProtectedRoute>
+          }
+        />
+
+        {/* Redirect unknown paths to Home */}
+        <Route path="*" element={<Navigate to="/" />} />
       </Routes>
     </CartProvider>
   );

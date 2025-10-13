@@ -7,6 +7,10 @@ const mongoose = require("mongoose");
 const http = require("http");
 const socketio = require("socket.io");
 const path = require("path");
+require('dotenv').config();
+
+const app = express(); // create express app instance
+
 const cors = require("cors");
 
 // Models

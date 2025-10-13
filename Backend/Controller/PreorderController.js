@@ -436,7 +436,7 @@ const createPreorder = async (req, res) => {
   }
 };
 
-//Edit the preorder
+// Edit the preorder and recalculate totals
 const editPreorder = async (req, res) => {
   try {
     const { id } = req.params;
@@ -458,11 +458,33 @@ const editPreorder = async (req, res) => {
       }
     }
 
-    res.status(200).json({ message: "Preorder updated" });
+    // After updates, recalculate totalAmount and totalItems
+    const updatedProducts = await PreorderProduct
+      .find({ preorderID: id })
+      .populate("productID", "price"); // Populate price from Product model
+
+    let totalAmount = 0;
+    let totalItems = 0;
+    for (const prod of updatedProducts) {
+      const price = prod.productID.price || 0;
+      const quantity = prod.quantity || 0;
+      totalAmount += price * quantity;
+      totalItems += quantity;
+    }
+
+    // Update Preorder with recalculated totals
+    await Preorder.findByIdAndUpdate(id, { totalAmount, totalItems }, { new: true });
+
+    res.status(200).json({
+      message: "Preorder updated",
+      totalAmount,
+      totalItems
+    });
   } catch (error) {
     res.status(500).json({ message: "Error updating preorder", error: error.message });
   }
 };
+
 
 //Delete a preorder
 const deletePreorder = async (req, res) => {
