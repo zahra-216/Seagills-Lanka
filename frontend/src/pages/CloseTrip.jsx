@@ -1,4 +1,3 @@
-// frontend/src/pages/CloseTrip.jsx
 import React, { useState, useEffect } from "react";
 import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
@@ -14,12 +13,11 @@ import theme from "../styles/theme";
 import Modal from "../Component/Modal";
 import LoadingState from "../Component/common/LoadingState";
 import PageLayout from "../Component/Layout/PageLayout";
-import { assignedTruckAPI, tripSummaryAPI } from "../services/api"; // Ensure tripSummaryAPI is imported
+import { assignedTruckAPI, tripSummaryAPI } from "../services/api";
 
-// Helper function to get current time formatted for datetime-local input (YYYY-MM-DDTHH:MM)
+// Helper function to get current time formatted for datetime-local input
 const getCurrentTimeInput = () => {
   const now = new Date();
-  // Adjust time zone offset to avoid inputs being in UTC when intended for local time
   const offset = now.getTimezoneOffset() * 60000;
   const localIso = new Date(now - offset).toISOString().slice(0, 16);
   return localIso;
@@ -30,13 +28,13 @@ const CloseTrip = () => {
   const [loading, setLoading] = useState(true);
   const [assignment, setAssignment] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [systemTime, setSystemTime] = useState(getCurrentTimeInput()); // Tracks current system time
+  const [submissionTime, setSubmissionTime] = useState(getCurrentTimeInput());
 
-  // We only require tripStartTime, tripEndTime, and coordinatorNotes for submission
   const [formData, setFormData] = useState({
-    tripStartTime: "", // Will be prefilled from schedule
-    tripEndTime: getCurrentTimeInput(), // Defaults to current system time
+    tripStartTime: "",
+    tripEndTime: "",
     coordinatorNotes: "",
+    scheduledStartTime: "",
   });
 
   const [modal, setModal] = useState({
@@ -46,16 +44,14 @@ const CloseTrip = () => {
     message: "",
   });
 
-  // 1. Fetch Assignment Data
   useEffect(() => {
     fetchAssignmentData();
   }, []);
 
-  // 2. Continuous System Time Update for Read-Only Field
   useEffect(() => {
     const timer = setInterval(() => {
-      setSystemTime(getCurrentTimeInput());
-    }, 1000); // Update every second
+      setSubmissionTime(getCurrentTimeInput());
+    }, 1000);
     return () => clearInterval(timer);
   }, []);
 
@@ -71,37 +67,14 @@ const CloseTrip = () => {
 
     try {
       setLoading(true);
+
+      // Fetch the combined assignment and schedule data
       const response = await assignedTruckAPI.getCoordinatorDailySchedule(
         coordinatorId,
         today
       );
 
-      if (response.data.success && response.data.schedule) {
-        const schedule = response.data.schedule;
-
-        if (!schedule.truckId) {
-          throw new Error("Truck ID missing from assignment data.");
-        }
-
-        // Correctly format the scheduled start time to YYYY-MM-DDTHH:MM
-        const scheduledStartTimeFormatted = schedule.startTime
-          ? `${today}T${schedule.startTime}:00` // Assuming backend time is HH:MM
-          : "";
-
-        setAssignment({
-          truckID: schedule.truckId,
-          coordinatorID: coordinatorId,
-          tripDate: today,
-          truckPlate: schedule.truck,
-          driverName: schedule.driver,
-        });
-
-        // Prefill form data with fetched start time
-        setFormData((prev) => ({
-          ...prev,
-          tripStartTime: scheduledStartTimeFormatted,
-        }));
-      } else {
+      if (!response.data.success || !response.data.schedule) {
         setModal({
           isOpen: true,
           type: "error",
@@ -109,6 +82,52 @@ const CloseTrip = () => {
           message: "No assigned truck found for today. Cannot close trip.",
         });
         setAssignment(null);
+        setLoading(false);
+        return;
+      }
+
+      const schedule = response.data.schedule;
+
+      if (!schedule.truckId) {
+        throw new Error("Truck ID missing from assignment data.");
+      }
+
+      // Extract the trip started time from the schedule
+      const tripStartTimeISO = schedule.tripStartedAt || "";
+
+      // Convert ISO string to datetime-local format (YYYY-MM-DDTHH:MM)
+      let formattedTripStartTime = "";
+      if (tripStartTimeISO) {
+        const date = new Date(tripStartTimeISO);
+        const offset = date.getTimezoneOffset() * 60000;
+        formattedTripStartTime = new Date(date - offset)
+          .toISOString()
+          .slice(0, 16);
+      }
+
+      setAssignment({
+        truckID: schedule.truckId,
+        coordinatorID: coordinatorId,
+        tripDate: today,
+        truckPlate: schedule.truck,
+        driverName: schedule.driver,
+      });
+
+      setFormData((prev) => ({
+        ...prev,
+        tripStartTime: formattedTripStartTime,
+        scheduledStartTime: schedule.startTime || "N/A",
+      }));
+
+      // Show warning if trip hasn't been started
+      if (!tripStartTimeISO) {
+        setModal({
+          isOpen: true,
+          type: "warning",
+          title: "Run Not Started",
+          message:
+            "Please ensure the 'Start Daily Run' button was clicked on the dashboard before closing the trip.",
+        });
       }
     } catch (err) {
       console.error("Error fetching assignment:", err);
@@ -134,12 +153,13 @@ const CloseTrip = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (!assignment || !formData.tripEndTime) {
+    if (!assignment || !formData.tripStartTime) {
       setModal({
         isOpen: true,
         type: "error",
         title: "Missing Data",
-        message: "Truck assignment and end time are required for trip closure.",
+        message:
+          "Cannot close trip without a valid start time. Please ensure you clicked 'Start Daily Run' on the dashboard.",
       });
       return;
     }
@@ -152,27 +172,19 @@ const CloseTrip = () => {
       coordinatorID: assignment.coordinatorID,
       tripDate: assignment.tripDate,
       coordinatorNotes: formData.coordinatorNotes,
-
-      // Convert inputs to ISO strings for backend (Date type)
-      // Trip Start Time is sent if it was successfully fetched/prefilled
-      tripStartTime: formData.tripStartTime
-        ? new Date(formData.tripStartTime).toISOString()
-        : undefined,
-      // Trip End Time uses the live system time from the current state/input
-      tripEndTime: new Date(formData.tripEndTime).toISOString(),
+      tripStartTime: formData.tripStartTime,
+      tripEndTime: submissionTime,
     };
 
-    // Simple validation for end time being after start time (if start time is provided)
     if (
-      submissionData.tripStartTime &&
       new Date(submissionData.tripStartTime) >=
-        new Date(submissionData.tripEndTime)
+      new Date(submissionData.tripEndTime)
     ) {
       setModal({
         isOpen: true,
         type: "error",
         title: "Invalid Time",
-        message: "Trip End Time must be after the Start Time.",
+        message: "Trip End Time must be strictly after the Trip Start Time.",
       });
       setIsSubmitting(false);
       return;
@@ -189,7 +201,6 @@ const CloseTrip = () => {
           message:
             "The trip summary has been generated and the run is officially closed.",
         });
-        // Redirect to the dashboard after a short delay
         setTimeout(() => navigate("/coordinator-dashboard"), 1500);
       } else {
         throw new Error(response.data.message || "Failed to close trip.");
@@ -203,7 +214,7 @@ const CloseTrip = () => {
         message:
           err.response?.data?.message ||
           err.message ||
-          "An unexpected error occurred during trip closure (perhaps it's already closed?).",
+          "An unexpected error occurred during trip closure.",
       });
     } finally {
       setIsSubmitting(false);
@@ -248,21 +259,24 @@ const CloseTrip = () => {
           </SectionHeader>
 
           <FormGrid>
-            {/* Trip Start Time (Prefilled/Editable if needed) */}
             <FormGroup>
-              <Label htmlFor="tripStartTime">Trip Start Time (Scheduled)</Label>
+              <Label>Scheduled Start Time</Label>
+              <DisplayValue>{formData.scheduledStartTime}</DisplayValue>
+            </FormGroup>
+
+            <FormGroup>
+              <Label htmlFor="tripStartTime">Trip Started Time (Actual)</Label>
               <Input
                 id="tripStartTime"
                 type="datetime-local"
                 name="tripStartTime"
-                value={formData.tripStartTime}
-                onChange={handleInputChange}
-                max={getCurrentTimeInput()}
-                placeholder="Time must be fetched from schedule"
+                value={formData.tripStartTime || ""}
+                readOnly
+                required
+                style={{ cursor: "default", opacity: 0.8 }}
               />
             </FormGroup>
 
-            {/* Trip End Time (System Current Time - Read Only) */}
             <FormGroup>
               <Label htmlFor="tripEndTime">
                 Trip End Time (System Time) <Required>*</Required>
@@ -271,14 +285,11 @@ const CloseTrip = () => {
                 id="tripEndTime"
                 type="datetime-local"
                 name="tripEndTime"
-                // Always use the live system time state for the display value
-                value={systemTime}
+                value={submissionTime}
                 readOnly
                 required
-                style={{ cursor: "default" }}
+                style={{ cursor: "default", opacity: 0.8 }}
               />
-              {/* Hidden field to submit the actual live system time */}
-              <input type="hidden" name="tripEndTime" value={systemTime} />
             </FormGroup>
 
             <FullWidthGroup>
@@ -315,7 +326,17 @@ const CloseTrip = () => {
   );
 };
 
-// --- Styled Components ---
+// Styled Components
+const DisplayValue = styled.p`
+  padding: ${theme.spacing.md};
+  border: 1px solid ${theme.colors.border};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.base};
+  color: ${theme.colors.textSecondary};
+  background: ${theme.colors.backgroundDark};
+  margin: 0;
+  font-weight: ${theme.typography.fontWeight.semibold};
+`;
 
 const FormCard = styled.form`
   background: ${theme.colors.white};
@@ -423,8 +444,6 @@ const SubmitButton = styled.button`
     cursor: not-allowed;
   }
 `;
-
-// --- Assignment Info Card Styles ---
 
 const AssignmentInfoCard = styled.div`
   background: ${theme.colors.white};

@@ -73,7 +73,7 @@ export const authAPI = {
   },
 };
 
-// Trip Summary API (NEWLY ADDED)
+// Trip Summary API
 export const tripSummaryAPI = {
   closeTrip: (data) => apiClient.post("/trip-summaries/close", data),
   getSummaryByTruckAndDate: (truckId, date) =>
@@ -130,7 +130,6 @@ export const branchAPI = {
   deleteBranch: (id) => apiClient.delete(`/branches/${id}`),
 };
 
-
 // Product API
 export const productAPI = {
   getAllProducts: () => apiClient.get("/products"),
@@ -179,7 +178,6 @@ export const truckAPI = {
 };
 
 // Driver API
-// Driver API
 export const driverAPI = {
   getAllDrivers: () => apiClient.get("/users/truck-drivers"), // ensures /api prefix
   getDriverById: (id) => apiClient.get(`/users/truck-drivers/${id}`),
@@ -187,6 +185,7 @@ export const driverAPI = {
   deleteDriver: (id) => apiClient.delete(`/users/${id}`),
 };
 
+// Route API
 export const routeAPI = {
   getAllRoutes: () => apiClient.get("/routes"),
   createRoute: (data) => apiClient.post("/routes", data),
@@ -196,14 +195,16 @@ export const routeAPI = {
 
 // Truck Route (Schedule) API
 export const truckRouteAPI = {
-  getAllSchedules: () => baseClient.get("/truck-routes"),
-  getScheduleById: (id) => baseClient.get(`/truck-routes/${id}`),
+  startDailyRun: (data) =>
+    apiClient.post("/truck-routes/schedules/start-run", data),
+  getAllSchedules: () => apiClient.get("/truck-routes"),
+  getScheduleById: (id) => apiClient.get(`/truck-routes/${id}`),
   getSchedulesByTruck: (truckId) =>
-    baseClient.get(`/truck-routes/truck/${truckId}`),
-  getSchedulesByDate: (date) => baseClient.get(`/truck-routes/date/${date}`),
-  createSchedule: (data) => baseClient.post("/truck-routes", data),
-  updateSchedule: (id, data) => baseClient.put(`/truck-routes/${id}`, data),
-  deleteSchedule: (id) => baseClient.delete(`/truck-routes/${id}`),
+    apiClient.get(`/truck-routes/truck/${truckId}`),
+  getSchedulesByDate: (date) => apiClient.get(`/truck-routes/date/${date}`),
+  createSchedule: (data) => apiClient.post("/truck-routes", data),
+  updateSchedule: (id, data) => apiClient.put(`/truck-routes/${id}`, data),
+  deleteSchedule: (id) => apiClient.delete(`/truck-routes/${id}`),
 };
 
 // En-route Order API

@@ -188,6 +188,66 @@ const getSchedulesByDate = async (req, res) => {
   }
 };
 
+// Start daily run - Update schedule when coordinator clicks "Start Daily Run"
+const startDailyRun = async (req, res) => {
+  try {
+    const { truckID, date } = req.body;
+
+    if (!truckID || !date) {
+      return res.status(400).json({
+        success: false,
+        message: "Truck ID and date are required",
+      });
+    }
+
+    const checkDate = new Date(date);
+    const startOfDay = new Date(checkDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(checkDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // Find the schedule for this truck and date
+    const schedule = await TruckRoute.findOne({
+      truckID,
+      date: { $gte: startOfDay, $lte: endOfDay },
+    });
+
+    if (!schedule) {
+      return res.status(404).json({
+        success: false,
+        message: "No schedule found for this truck and date",
+      });
+    }
+
+    // Check if already started
+    if (schedule.tripStartedAt) {
+      return res.status(400).json({
+        success: false,
+        message: "Daily run has already been started",
+        tripStartedAt: schedule.tripStartedAt,
+      });
+    }
+
+    // Update with current timestamp
+    schedule.tripStartedAt = new Date();
+    schedule.tripStatus = "in_progress";
+    await schedule.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Daily run started successfully",
+      tripStartedAt: schedule.tripStartedAt,
+      schedule,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error starting daily run",
+      error: error.message,
+    });
+  }
+};
+
 const getScheduleByTruckAndDate = async ({ truckID, date }) => {
   // Set date range for the entire day (same logic as getSchedulesByDate)
   const checkDate = new Date(date);
@@ -202,7 +262,13 @@ const getScheduleByTruckAndDate = async ({ truckID, date }) => {
     date: { $gte: startOfDay, $lte: endOfDay },
   })
     .populate("truckID", "plateNo colour")
-    .populate("routeID", "start end"); // Populate route start/end names
+    .populate({
+      path: "routeID",
+      populate: [
+        { path: "start", select: "name" },
+        { path: "end", select: "name" },
+      ],
+    });
 
   return schedule;
 };
@@ -216,4 +282,5 @@ module.exports = {
   getSchedulesByTruck,
   getSchedulesByDate,
   getScheduleByTruckAndDate,
+  startDailyRun,
 };

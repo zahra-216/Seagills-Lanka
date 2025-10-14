@@ -36,6 +36,7 @@ import RequestStatusCheck from "./components/customer/RequestStatusCheck";
 import AdminReports from "./components/admin/AdminReports";
 import PaymentIntegration from "./components/pos/PaymentIntegration";
 import RouteManagement from "./pages/RouteManagement"; // <-- import it
+import CloseTrip from "./pages/CloseTrip";
 
 // Maps
 import DriverMap from "./components/DriverMap";
@@ -203,7 +204,7 @@ function App() {
           path="/close-trip"
           element={
             <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <div>Close Trip Page</div>
+              <CloseTrip />
             </ProtectedRoute>
           }
         />
