@@ -73,6 +73,13 @@ export const authAPI = {
   },
 };
 
+// Trip Summary API (NEWLY ADDED)
+export const tripSummaryAPI = {
+  closeTrip: (data) => apiClient.post("/trip-summaries/close", data),
+  getSummaryByTruckAndDate: (truckId, date) =>
+    apiClient.get(`/trip-summaries/truck/${truckId}?date=${date}`),
+};
+
 // Assigned Truck API
 export const assignedTruckAPI = {
   getAllAssignments: () => apiClient.get("/assigned-trucks"),
@@ -80,6 +87,10 @@ export const assignedTruckAPI = {
     apiClient.get(`/assigned-trucks/coordinator/${coordinatorId}`),
   getAssignmentsByDate: (date) =>
     apiClient.get(`/assigned-trucks/date/${date}`),
+  getCoordinatorDailySchedule: (coordinatorId, date) =>
+    apiClient.get(`/assigned-trucks/schedule/${coordinatorId}/${date}`),
+  getTripStatus: (truckId, date) =>
+    tripSummaryAPI.getSummaryByTruckAndDate(truckId, date),
   createAssignment: (data) => apiClient.post("/assigned-trucks", data),
   updateAssignment: (id, data) => apiClient.put(`/assigned-trucks/${id}`, data),
   deleteAssignment: (id) => apiClient.delete(`/assigned-trucks/${id}`),
@@ -122,6 +133,18 @@ export const productAPI = {
   createProduct: (data) => apiClient.post("/products", data),
   updateProduct: (id, data) => apiClient.put(`/products/${id}`, data),
   deleteProduct: (id) => apiClient.delete(`/products/${id}`),
+};
+
+// Incident API
+export const incidentAPI = {
+  recordIncident: (data) => apiClient.post("/incidents", data),
+  getIncidentsByTruckAndDate: (truckId, date) =>
+    apiClient.get(`/incidents/truck/${truckId}?date=${date}`),
+  getIncidentsByCoordinator: (coordinatorId, params) =>
+    apiClient.get(`/incidents/coordinator/${coordinatorId}`, { params }),
+  getIncidentById: (id) => apiClient.get(`/incidents/${id}`),
+  updateIncident: (id, data) => apiClient.put(`/incidents/${id}`, data),
+  getAllIncidents: (params) => apiClient.get("/incidents", { params }),
 };
 
 // Preorder API

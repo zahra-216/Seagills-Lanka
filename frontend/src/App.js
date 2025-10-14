@@ -21,6 +21,7 @@ import PreorderForm from "./Component/Preorder/PreorderForm";
 import Layout from "./Component/Layout/Layout";
 import Preorder from "./Component/Preorder/Preorder";
 import Profile from "./Component/Profile/Profile";
+import RecordIncident from "./pages/RecordIncident";
 
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -152,6 +153,31 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
               <CoordinatorDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/record-incident"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <RecordIncident />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/close-trip"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <div>Close Trip Page</div>
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trip-report"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <div>Trip Report View</div>
             </ProtectedRoute>
           }
         />

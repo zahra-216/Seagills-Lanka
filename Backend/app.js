@@ -50,6 +50,8 @@ const preorderRouter = require("./Route/PreorderRoute");
 const enrouteOrderRouter = require("./Route/EnrouteOrderRoute");
 const paymentRouter = require("./Route/PaymentRoute");
 const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
+const incidentRouter = require("./Route/IncidentRoute");
+const tripSummaryRouter = require("./Route/TripSummaryRoute");
 
 app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
@@ -67,6 +69,8 @@ app.use("/api/preorders", preorderRouter);
 app.use("/api/enroute-orders", enrouteOrderRouter);
 app.use("/api/payments", paymentRouter);
 app.use("/api/route", orsRoute); // ORS route
+app.use("/api/incidents", incidentRouter);
+app.use("/api/trip-summaries", tripSummaryRouter);
 
 // Track connected users
 let connectedUsers = 0;

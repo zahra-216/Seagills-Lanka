@@ -29,7 +29,6 @@ const SetSchedules = () => {
     routeID: "",
     date: new Date().toISOString().split("T")[0],
     startTime: "",
-    endTime: "",
   });
 
   const [modal, setModal] = useState({
@@ -99,17 +98,13 @@ const SetSchedules = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (
-      !formData.truckID ||
-      !formData.routeID ||
-      !formData.startTime ||
-      !formData.endTime
-    ) {
+    if (!formData.truckID || !formData.routeID || !formData.startTime) {
       setModal({
         isOpen: true,
         type: "error",
         title: "Missing Information",
-        message: "Please fill in all fields",
+        message:
+          "Please fill in all required fields (Truck, Route, Date, Start Time)",
       });
       return;
     }
@@ -151,11 +146,10 @@ const SetSchedules = () => {
 
   const handleEdit = (schedule) => {
     setFormData({
-      truckID: schedule.truckID._id,
-      routeID: schedule.routeID._id,
+      truckID: schedule.truckID?._id || "",
+      routeID: schedule.routeID?._id || "",
       date: new Date(schedule.date).toISOString().split("T")[0],
-      startTime: schedule.startTime,
-      endTime: schedule.endTime,
+      startTime: schedule.startTime || "",
     });
     setEditingId(schedule._id);
     setShowForm(true);
@@ -190,7 +184,6 @@ const SetSchedules = () => {
       routeID: "",
       date: new Date().toISOString().split("T")[0],
       startTime: "",
-      endTime: "",
     });
     setEditingId(null);
     setShowForm(false);
@@ -326,17 +319,6 @@ const SetSchedules = () => {
                     required
                   />
                 </FormGroup>
-
-                <FormGroup>
-                  <Label>End Time</Label>
-                  <Input
-                    type="time"
-                    name="endTime"
-                    value={formData.endTime}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </FormGroup>
               </FormGrid>
 
               <ButtonGroup>
@@ -400,8 +382,11 @@ const SetSchedules = () => {
                         <FaClock />
                       </InfoIcon>
                       <InfoText>
-                        {formatTime(schedule.startTime)} -{" "}
-                        {formatTime(schedule.endTime)}
+                        {formatTime(schedule.startTime)}
+                        {/* Display end time only if it exists (meaning the run is complete) */}
+                        {schedule.endTime
+                          ? ` - ${formatTime(schedule.endTime)}`
+                          : " (Run Pending)"}
                       </InfoText>
                     </InfoRow>
 
@@ -417,7 +402,7 @@ const SetSchedules = () => {
   );
 };
 
-// Styled Components (similar to TruckAssignment)
+// Styled Components
 const PageContainer = styled.div`
   min-height: 100vh;
   background: ${theme.colors.background};

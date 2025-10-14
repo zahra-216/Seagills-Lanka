@@ -8,7 +8,7 @@ const truckRouteSchema = new Schema(
     routeID: { type: Schema.Types.ObjectId, ref: "Route", required: true },
     date: { type: Date, required: true },
     startTime: { type: String, required: true },
-    endTime: { type: String, required: true },
+    endTime: { type: String, required: false },
   },
   { timestamps: true }
 );

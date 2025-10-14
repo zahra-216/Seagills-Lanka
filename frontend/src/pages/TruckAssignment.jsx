@@ -175,9 +175,9 @@ const TruckAssignment = () => {
 
   const handleEdit = (assignment) => {
     setFormData({
-      truckID: assignment.truckID._id,
-      driverID: assignment.driverID._id,
-      deliveryCoordinatorID: assignment.deliveryCoordinatorID._id,
+      truckID: assignment.truckID?._id || "",
+      driverID: assignment.driverID?._id || "",
+      deliveryCoordinatorID: assignment.deliveryCoordinatorID?._id || "",
       date: new Date(assignment.date).toISOString().split("T")[0],
     });
     setEditingId(assignment._id);

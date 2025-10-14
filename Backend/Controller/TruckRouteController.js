@@ -6,7 +6,7 @@ const Route = require("../Model/RouteModel");
 // CREATE: Insert a new truck-route assignment
 const createTruckRoute = async (req, res, next) => {
   try {
-    const { truckID, routeID, date, startTime, endTime } = req.body;
+    const { truckID, routeID, date, startTime } = req.body;
 
     // Validate truck exists
     const truck = await Truck.findById(truckID);
@@ -42,7 +42,6 @@ const createTruckRoute = async (req, res, next) => {
       routeID,
       date: new Date(date),
       startTime,
-      endTime,
     });
 
     await truckRoute.save();
@@ -91,7 +90,7 @@ const getAllTruckRoutes = async (req, res, next) => {
 // UPDATE: Update truck-route by ID
 const updateTruckRoute = async (req, res, next) => {
   try {
-    const { truckID, routeID, date, startTime, endTime } = req.body;
+    const { truckID, routeID, date, startTime } = req.body;
     const updateData = {};
     if (truckID) updateData.truckID = truckID;
     if (routeID) updateData.routeID = routeID;
@@ -99,11 +98,10 @@ const updateTruckRoute = async (req, res, next) => {
       updateData.date = new Date(date);
     }
     if (startTime) updateData.startTime = startTime;
-    if (endTime) updateData.endTime = endTime;
 
     const truckRoute = await TruckRoute.findByIdAndUpdate(
       req.params.id,
-      updateData,
+      req.body,
       { new: true, runValidators: true }
     );
 
@@ -190,6 +188,25 @@ const getSchedulesByDate = async (req, res) => {
   }
 };
 
+const getScheduleByTruckAndDate = async ({ truckID, date }) => {
+  // Set date range for the entire day (same logic as getSchedulesByDate)
+  const checkDate = new Date(date);
+  const startOfDay = new Date(checkDate);
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const endOfDay = new Date(checkDate);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  const schedule = await TruckRoute.findOne({
+    truckID: truckID,
+    date: { $gte: startOfDay, $lte: endOfDay },
+  })
+    .populate("truckID", "plateNo colour")
+    .populate("routeID", "start end"); // Populate route start/end names
+
+  return schedule;
+};
+
 module.exports = {
   createTruckRoute,
   getTruckRouteById,
@@ -198,4 +215,5 @@ module.exports = {
   deleteTruckRoute,
   getSchedulesByTruck,
   getSchedulesByDate,
+  getScheduleByTruckAndDate,
 };

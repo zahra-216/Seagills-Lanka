@@ -301,6 +301,76 @@ const deleteAssignment = async (req, res) => {
   }
 };
 
+const getCoordinatorDailySchedule = async (req, res) => {
+  try {
+    const { coordinatorId, date } = req.params; // Expects coordinator ID and date (e.g., YYYY-MM-DD)
+
+    // 1. Define the date range for the assignment/schedule lookup (entire day)
+    const checkDate = new Date(date);
+    const startOfDay = new Date(checkDate);
+    startOfDay.setHours(0, 0, 0, 0);
+
+    const endOfDay = new Date(checkDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // 2. Find the truck assigned to this coordinator for today
+    const assignment = await AssignedTruck.findOne({
+      deliveryCoordinatorID: coordinatorId,
+      date: { $gte: startOfDay, $lte: endOfDay },
+    })
+      .select("truckID driverID")
+      .populate("driverID", "driverName");
+
+    if (!assignment) {
+      return res.status(200).json({
+        success: true,
+        message: "No assignment found for today.",
+        schedule: null,
+      });
+    }
+
+    // 3. Find the truck's route schedule for today
+    // We use the truckID found in the assignment
+    const schedule =
+      await require("./TruckRouteController").getScheduleByTruckAndDate({
+        truckID: assignment.truckID,
+        date: date,
+      });
+
+    if (!schedule) {
+      return res.status(200).json({
+        success: true,
+        message: "Truck assigned but no schedule set for today.",
+        schedule: {
+          truckID: assignment.truckID,
+          driverID: assignment.driverID,
+        },
+      });
+    }
+
+    // 4. Return the combined data
+    res.status(200).json({
+      success: true,
+      message: "Daily schedule retrieved successfully.",
+      schedule: {
+        truck: schedule.truckID.plateNo,
+        driver: assignment.driverID?.driverName || "N/A",
+        route: `${schedule.routeID.start.name} to ${schedule.routeID.end.name}`,
+        startTime: schedule.startTime,
+        endTime: schedule.endTime, // This will be null/undefined if not completed
+        truckId: assignment.truckID._id,
+      },
+    });
+  } catch (error) {
+    console.error("Error retrieving coordinator daily schedule:", error);
+    res.status(500).json({
+      success: false,
+      message: "Error retrieving coordinator daily schedule.",
+      error: error.message,
+    });
+  }
+};
+
 module.exports = {
   assignTruck,
   getAllAssignments,
@@ -308,4 +378,5 @@ module.exports = {
   getAssignmentsByDate,
   updateAssignment,
   deleteAssignment,
+  getCoordinatorDailySchedule,
 };

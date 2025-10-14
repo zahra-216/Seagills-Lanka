@@ -17,7 +17,7 @@ import SummaryCard from "../Component/dashboard/SummaryCard";
 import ActionsSection from "../Component/dashboard/ActionsSection";
 import ActionCard from "../Component/dashboard/ActionCard"; // Explicitly imported to use in mapping
 
-// Import Feature Data (now includes gradient)
+// Import Feature Data
 import { actionCards } from "../features/coordinator/CoordinatorQuickActionsData";
 
 const CoordinatorDashboard = () => {
@@ -35,12 +35,15 @@ const CoordinatorDashboard = () => {
       truck: "Not Assigned",
       route: "Not Assigned",
       driver: "Not Assigned",
+      time: "Not Scheduled",
+      truckId: null, // Holds the MongoDB ID
     },
     summary: {
       completed: 0,
       total: 0,
       revenue: 0,
     },
+    tripStatus: "not_assigned", // Tracks 'in_progress', 'closed', or 'not_assigned'
   });
 
   // --- Side Effects and Lifecycle ---
@@ -61,7 +64,6 @@ const CoordinatorDashboard = () => {
 
   // --- Handlers and Data Fetching ---
   const fetchDashboardData = async () => {
-    // ... (Data fetching logic remains the same)
     try {
       setLoading(true);
       setError(null);
@@ -86,42 +88,71 @@ const CoordinatorDashboard = () => {
       }));
 
       const today = new Date().toISOString().split("T")[0];
-      let myAssignment = null;
 
-      const [assignmentResponse, loadingResponse] = await Promise.all([
+      // 1. Fetch combined schedule/assignment data
+      const [scheduleResponse, loadingResponse] = await Promise.all([
         assignedTruckAPI
-          .getAssignmentsByDate(today)
-          .catch(() => ({ data: { success: false, assignments: [] } })),
+          .getCoordinatorDailySchedule(coordinatorId, today)
+          .catch((err) => {
+            console.error("Schedule fetch failed:", err);
+            return { data: { success: false, schedule: null } };
+          }),
         dailyLoadingAPI
           .getTodayLoadings()
           .catch(() => ({ data: { success: false, loadings: [] } })),
       ]);
 
-      if (
-        assignmentResponse.data.success &&
-        assignmentResponse.data.assignments.length > 0
-      ) {
-        myAssignment = assignmentResponse.data.assignments.find(
-          (a) => a.deliveryCoordinatorID._id === coordinatorId
-        );
-      }
+      const dailySchedule = scheduleResponse.data.schedule;
+      let currentTripStatus = "not_assigned";
+      let currentTruckId = null;
 
-      if (myAssignment) {
+      if (scheduleResponse.data.success && dailySchedule) {
+        const rawRoute = dailySchedule.route || "No Route Set";
+        const formattedRoute = rawRoute.replace(" to ", " to \n");
+
+        // NOTE: Assuming the backend's getCoordinatorDailySchedule now returns the truckId as 'truckId'
+        currentTruckId = dailySchedule.truckId;
+
+        // FIX: Assume 'in_progress' if an assignment exists
+        currentTripStatus = "in_progress";
+
+        // --- 2. TRIP STATUS CHECK (Only runs if we have the truck ID) ---
+        if (currentTruckId) {
+          const summaryResponse = await assignedTruckAPI
+            .getTripStatus(currentTruckId, today)
+            .catch(() => ({ data: { tripSummary: null } }));
+
+          if (summaryResponse.data.tripSummary) {
+            currentTripStatus = "closed";
+          }
+        }
+
+        // --- 3. SET FINAL DASHBOARD DATA ---
         setDashboardData((prev) => ({
           ...prev,
           assignment: {
-            truck: myAssignment.truckID?.plateNo || "Not Assigned",
-            route: "Colombo Central",
-            driver: myAssignment.driverID?.driverName || "Not Assigned",
+            truck: dailySchedule.truck || "Assigned (Schedule Missing)",
+            route: formattedRoute,
+            driver: dailySchedule.driver || "No Driver Assigned",
+            time: dailySchedule.startTime
+              ? `${dailySchedule.startTime}${
+                  dailySchedule.endTime
+                    ? ` - ${dailySchedule.endTime}`
+                    : " (Run Pending)"
+                }`
+              : "No Time Set",
+            truckId: currentTruckId, // Store ID
           },
+          tripStatus: currentTripStatus,
         }));
 
+        // --- Loading/Summary Data Logic (Remains the same) ---
         if (
           loadingResponse.data.success &&
           loadingResponse.data.loadings.length > 0
         ) {
           const myLoading = loadingResponse.data.loadings.find(
-            (l) => l.coordinatorID._id === coordinatorId
+            (l) => l.coordinatorID?._id === coordinatorId
           );
 
           if (myLoading) {
@@ -141,13 +172,17 @@ const CoordinatorDashboard = () => {
           }
         }
       } else {
+        // No Assignment or Schedule found
         setDashboardData((prev) => ({
           ...prev,
           assignment: {
             truck: "None Today",
             route: "None Today",
             driver: "None Today",
+            time: "Not Scheduled",
+            truckId: null,
           },
+          tripStatus: "not_assigned",
         }));
       }
     } catch (err) {
@@ -166,7 +201,42 @@ const CoordinatorDashboard = () => {
     navigate("/login");
   };
 
-  const handleActionClick = (path) => navigate(path);
+  const handleActionClick = (path) => {
+    // FIX: Check for the presence of the essential truckId for any trip actions
+    if (!dashboardData.assignment.truckId) {
+      alert(
+        "You must be assigned a truck for today's run to perform trip actions. If assigned, please refresh."
+      );
+      return;
+    }
+
+    // Logic for Closing the Trip (User Story 1)
+    if (path === "/coordinator/close-trip") {
+      if (dashboardData.tripStatus === "closed") {
+        alert(
+          "The trip for today is already closed. Please view the Trip Report."
+        );
+        return;
+      }
+      navigate(path);
+      return;
+    }
+
+    // Logic for viewing the Report (User Story 3)
+    if (path === "/coordinator/trip-report") {
+      if (dashboardData.tripStatus === "in_progress") {
+        alert(
+          "The trip is still in progress. The final report is available only after closing the trip."
+        );
+        return;
+      }
+      navigate(path);
+      return;
+    }
+
+    // Default action: Allow all other actions (Daily Loading, Incidents, etc.)
+    navigate(path);
+  };
 
   // Utility for time formatting
   const formattedTime = currentTime.toLocaleString("en-US", {
@@ -206,10 +276,10 @@ const CoordinatorDashboard = () => {
 
         <AssignmentCard assignment={dashboardData.assignment} />
 
-        {/* Actions Section - Now correctly passes the gradient */}
         <ActionsContainer>
           <SectionTitle>Actions</SectionTitle>
           <ActionsGrid>
+            {/* Filter action cards based on trip status if necessary (future logic) */}
             {actionCards.map((action, index) => (
               <ActionCard
                 key={index}
