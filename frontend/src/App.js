@@ -1,7 +1,13 @@
 // frontend/src/App.js
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import CustomerRequestForm from "./components/customer/CustomerRequestForm";
+import AddDeliveryNote from "./components/customer/AddDeliveryNote";
 import "./App.css";
+
+// Pages / Components
 import Home from "./Component/Home/Home";
 import Login from "./Component/Login/Login";
 import Register from "./Component/Register/Register";
@@ -11,6 +17,7 @@ import DailyLoading from "./pages/DailyLoading";
 import VerifyOrders from "./pages/VerifyOrders";
 import AdminDashboard from "./pages/AdminDashboard";
 import TruckAssignment from "./pages/TruckAssignment";
+import TruckManagement from "./pages/TruckManagement";
 import SetSchedules from "./pages/SetSchedules";
 import EnRouteOrders from "./pages/EnRouteOrders";
 import UpdatePayments from "./pages/UpdatePayments";
@@ -22,28 +29,55 @@ import Layout from "./Component/Layout/Layout";
 import Preorder from "./Component/Preorder/Preorder";
 import Profile from "./Component/Profile/Profile";
 import RecordIncident from "./pages/RecordIncident";
+import CoordinatorDashboard_Enroute from "./components/coordinator/CoordinatorDashboard_Enroute";
+import AcceptRejectRequests from "./components/coordinator/AcceptRejectRequests";
+import CoordinatorNotifications from "./components/coordinator/CoordinatorNotifications";
+import RequestStatusCheck from "./components/customer/RequestStatusCheck";
+import AdminReports from "./components/admin/AdminReports";
+import PaymentIntegration from "./components/pos/PaymentIntegration";
+import RouteManagement from "./pages/RouteManagement"; // <-- import it
 
+// Maps
+import DriverMap from "./components/DriverMap";
+import AdminMap from "./components/AdminMap";
+
+// ------------------------
 // Protected Route Component
+// ------------------------
 const ProtectedRoute = ({ children, allowedRoles }) => {
   const token = localStorage.getItem("token");
   const userStr = localStorage.getItem("user");
 
-  if (!token || !userStr) {
-    return <Navigate to="/login" replace />;
-  }
+  if (!token || !userStr) return <Navigate to="/login" replace />;
 
   if (allowedRoles) {
     const user = JSON.parse(userStr);
-    if (!allowedRoles.includes(user.role)) {
+    if (!allowedRoles.includes(user.role))
       return <Navigate to="/login" replace />;
-    }
   }
 
   return children;
 };
 
+// ------------------------
+// Role-based Route
+// ------------------------
+const RoleRoute = ({ children, role }) => {
+  const userStr = localStorage.getItem("user");
+  if (!userStr) return <Navigate to="/login" replace />;
+
+  const user = JSON.parse(userStr);
+  if (user.role !== role) return <Navigate to="/" replace />;
+
+  return children;
+};
+
+// ------------------------
+// App Component
+// ------------------------
 function App() {
   return (
+    // <CartProvider> is the outermost wrapper
     <CartProvider>
       <Routes>
         <Route

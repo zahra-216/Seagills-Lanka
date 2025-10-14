@@ -20,36 +20,30 @@ const userSchema = new Schema(
         "RegisteredCustomer",
         "StockManager",
         "DeliveryCoordinator",
+        "TruckDriver"
       ],
     },
   },
   { discriminatorKey: "role", timestamps: true }
 );
 
-// Safe model creation
 const User = mongoose.models.User || mongoose.model("User", userSchema);
 
 // Discriminators
-const Admin =
-  User.discriminators?.Admin || User.discriminator("Admin", new Schema({}));
-const RegisteredCustomer =
-  User.discriminators?.RegisteredCustomer ||
-  User.discriminator("RegisteredCustomer", new Schema({}));
-const StockManager =
-  User.discriminators?.StockManager ||
-  User.discriminator("StockManager", new Schema({}));
-const DeliveryCoordinator =
-  User.discriminators?.DeliveryCoordinator ||
-  User.discriminator(
-    "DeliveryCoordinator",
-    new Schema({
-      branchID: {
-        type: Schema.Types.ObjectId,
-        ref: "Branch",
-        required: true,
-      },
-    })
-  );
+const Admin = User.discriminators?.Admin || User.discriminator("Admin", new Schema({}));
+const RegisteredCustomer = User.discriminators?.RegisteredCustomer || User.discriminator("RegisteredCustomer", new Schema({}));
+const StockManager = User.discriminators?.StockManager || User.discriminator("StockManager", new Schema({}));
+const DeliveryCoordinator = User.discriminators?.DeliveryCoordinator || User.discriminator(
+  "DeliveryCoordinator",
+  new Schema({ branchID: { type: Schema.Types.ObjectId, ref: "Branch", required: true } })
+);
+const TruckDriver = User.discriminators?.TruckDriver || User.discriminator(
+  "TruckDriver",
+  new Schema({
+    licenseNumber: { type: String, required: true },
+    assignedTruck: { type: Schema.Types.ObjectId, ref: "Truck", default: null },
+  })
+);
 
 module.exports = {
   User,
@@ -57,4 +51,5 @@ module.exports = {
   RegisteredCustomer,
   StockManager,
   DeliveryCoordinator,
+  TruckDriver
 };

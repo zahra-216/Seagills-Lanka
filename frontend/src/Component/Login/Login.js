@@ -22,25 +22,30 @@ function Login() {
 
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || "Incorrect Username or Password");
-      } else {
+    setError(data.message || "Incorrect Username or Password");
+}else {
         localStorage.setItem("token", data.token);
         localStorage.setItem("user", JSON.stringify(data.user));
 
         // Role-based redirection
-        const userRole = data.user.role;
+        // Role-based redirection
+const userRole = data.user.role;
 
-        if (userRole === "DeliveryCoordinator") {
-          navigate("/coordinator-dashboard");
-        } else if (userRole === "Admin") {
-          navigate("/admin-dashboard");
-        } else if (userRole === "StockManager") {
-          navigate("/stock-dashboard");
-        } else if (userRole === "RegisteredCustomer") {
-          navigate("/");
-        } else {
-          navigate("/"); // Default fallback
-        }
+if (userRole === "DeliveryCoordinator") {
+  navigate("/coordinator-dashboard");
+} else if (userRole === "Admin") {
+  navigate("/admin-dashboard");
+} else if (userRole === "StockManager") {
+  navigate("/stock-dashboard");
+} else if (userRole === "RegisteredCustomer") {
+  navigate("/");
+} else if (userRole === "TruckDriver") {
+   navigate(`/driver-map/${data.user.id}`); // use 'id', not '_id'
+ // <-- redirect to DriverMap
+} else {
+  navigate("/"); // Default fallback
+}
+
       }
     } catch (err) {
       console.error(err);

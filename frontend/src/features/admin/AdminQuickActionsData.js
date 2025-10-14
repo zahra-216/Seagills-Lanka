@@ -58,7 +58,7 @@ export const quickActions = [
     icon: <FaSearchLocation />,
     title: "Track Truck",
     description: "Monitor truck locations in real-time",
-    path: "/admin/track",
+    path: "/admin-map",
     color: "#4DB6AC",
   },
   {

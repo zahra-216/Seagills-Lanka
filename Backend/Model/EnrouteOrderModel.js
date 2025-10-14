@@ -11,6 +11,8 @@ const enrouteOrderSchema = new Schema(
       ref: "DeliveryCoordinator",
       required: true,
     },
+    note: { type: String, default: "" },
+
     products: [
       {
         productID: {
@@ -40,6 +42,26 @@ const enrouteOrderSchema = new Schema(
       default: "pending",
     },
     lastUpdated: { type: Date, default: Date.now },
+      // Acceptance tracking
+  acceptedAt: { type: Date },
+  estimatedArrival: { type: Date },
+  coordinatorNotes: { type: String, default: "" },
+  
+  // Rejection tracking
+  rejectedAt: { type: Date },
+  rejectionReason: { type: String },
+  
+  // Delivery tracking
+  deliveredAt: { type: Date },
+  // Billing integration (for POS system integration)
+  billGenerated: { type: Boolean, default: false },
+  totalAmount: { type: Number, default: 0 },
+  paymentStatus: { 
+    type: String, 
+    enum: ['pending', 'paid', 'failed'], 
+    default: 'pending' 
+  },
+  billNumber: { type: String },
   },
   { timestamps: true }
 );
