@@ -1,17 +1,27 @@
 const axios = require("axios");
 
-/**
- * Takes an address string and returns [longitude, latitude] coordinates.
- * Uses OpenStreetMap Nominatim API.
- */
-async function getCoords(address) {
-  const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}`;
-  const res = await axios.get(url);
-  if (res.data && res.data.length) {
-    const { lon, lat } = res.data[0];
-    return [parseFloat(lon), parseFloat(lat)]; // [longitude, latitude]
+async function geocodeAddress(address) {
+  if (!address || address.trim() === "") return null;
+
+  try {
+    const encoded = encodeURIComponent(address);
+    const url = `https://nominatim.openstreetmap.org/search?q=${encoded}&format=json&limit=1`;
+
+    const response = await axios.get(url, {
+      headers: { "User-Agent": "Seagills-Lanka-App" } // required by Nominatim
+    });
+
+    const data = response.data;
+    if (!data || !data.length) return null;
+
+    return {
+      latitude: parseFloat(data[0].lat),
+      longitude: parseFloat(data[0].lon),
+    };
+  } catch (error) {
+    console.error("OSM geocoding error:", error.message);
+    return null;
   }
-  return null;
 }
 
-module.exports = { getCoords };
+module.exports = geocodeAddress;

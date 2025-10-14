@@ -3,6 +3,7 @@ const DailyLoading = require("../Model/DailyLoadingModel");
 const { RegisteredCustomer } = require("../Model/UserModel");
 const Product = require("../Model/ProductModel");
 const Payment = require("../Model/PaymentModel");
+const geocodeAddress = require("../Utils/geocode");
 const findNearestBranch = require("../Utils/findNearestBranch");
 const mongoose = require("mongoose");
 
@@ -261,7 +262,6 @@ const getAllPreorders = async (req, res) => {
 const createPreorder = async (req, res) => {
   try {
     const { registeredCustomerID, address, products, orderDate, deliveryDate } = req.body;
-    const branchID = await findNearestBranch(address);
 
     if (!registeredCustomerID || !products?.length) {
       return res.status(400).json({ message: "Customer ID and products are required" });
@@ -275,6 +275,14 @@ const createPreorder = async (req, res) => {
 
     const customer = await RegisteredCustomer.findById(registeredCustomerID);
     if (!customer) return res.status(404).json({ message: "Registered customer not found" });
+
+    // --- FIND NEAREST BRANCH ---
+    let branchID;
+    try {
+      branchID = await findNearestBranch(address); // internally calls geocodeAddress
+    } catch (err) {
+      return res.status(400).json({ message: err.message });
+    }
 
     let totalAmount = 0;
     const validatedProducts = [];
@@ -295,7 +303,7 @@ const createPreorder = async (req, res) => {
 
     const newPreorder = new Preorder({
       registeredCustomerID,
-      branchID,
+      branchID, // assign nearest branch
       address,
       orderDate: orderDate || new Date(),
       deliveryDate: new Date(deliveryDate),
@@ -331,6 +339,7 @@ const createPreorder = async (req, res) => {
     res.status(500).json({ success: false, message: "Error creating pre-order", error: error.message });
   }
 };
+
 
 // ---------------- EDIT PREORDER (ONLY deliveryDate + products) ----------------
 const editPreorder = async (req, res) => {
