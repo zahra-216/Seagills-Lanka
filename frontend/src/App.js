@@ -220,6 +220,32 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+  path="/admin/trucks"
+  element={
+    <ProtectedRoute allowedRoles={["Admin"]}>
+      <TruckManagement />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/admin/routes"
+  element={
+    <ProtectedRoute allowedRoles={["Admin"]}>
+      <RouteManagement />
+    </ProtectedRoute>
+  }
+/>
+
+<Route
+  path="/admin-map"
+  element={
+    <ProtectedRoute allowedRoles={["Admin"]}>
+      <AdminMap />
+    </ProtectedRoute>
+  }
+/>
 
         {/* Redirect unknown paths to Home */}
         <Route path="*" element={<Navigate to="/" />} />
