@@ -7,6 +7,7 @@ const { Schema } = mongoose;
 const preorderSchema = new Schema(
   {
     orderDate: { type: Date, required: true },
+    deliveryDate: { type: Date, required: true },
     orderStatus: { type: String, required: true },
     totalAmount: { type: Number, required: true },
     // validate the role in your CONTROLLER when adding a new record:

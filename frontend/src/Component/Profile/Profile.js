@@ -9,19 +9,33 @@ function Profile({ userId, token }) {
   // Edit Modal State
   const [showEditModal, setShowEditModal] = useState(false);
   const [editOrder, setEditOrder] = useState(null);
-  const [editDate, setEditDate] = useState("");
+  const [editDeliveryDate, setEditDeliveryDate] = useState("");
   const [editProducts, setEditProducts] = useState([]);
 
   // Delete Confirmation State
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
 
-  // Use props if given, else fallback to localStorage
   const actualUserId = userId || JSON.parse(localStorage.getItem("user"))?.id;
   const actualToken = token || localStorage.getItem("token");
-
   const user = JSON.parse(localStorage.getItem("user"));
 
+  // ----- DATE FORMAT HELPERS -----
+  function formatDateForInput(dateString) {
+    if (!dateString) return "";
+    const date = new Date(dateString);
+    const year = date.getFullYear();
+    const month = (date.getMonth() + 1).toString().padStart(2, "0");
+    const day = date.getDate().toString().padStart(2, "0");
+    return `${year}-${month}-${day}`;
+  }
+
+  function formatDateForDisplay(dateString) {
+    if (!dateString) return "N/A";
+    return new Date(dateString).toLocaleDateString();
+  }
+
+  // ----- FETCH PREORDERS -----
   useEffect(() => {
     async function fetchPreorders() {
       setLoading(true);
@@ -52,6 +66,7 @@ function Profile({ userId, token }) {
     setDeleteId(orderId);
     setShowDeleteConfirm(true);
   }
+
   async function confirmDelete() {
     try {
       await fetch(`http://localhost:5000/api/preorders/${deleteId}`, {
@@ -69,24 +84,37 @@ function Profile({ userId, token }) {
   // ----- EDIT HANDLERS -----
   function handleEditClick(order) {
     setEditOrder(order);
-    setEditDate(order.orderDate ? order.orderDate.slice(0,10) : "");
+    setEditDeliveryDate(formatDateForInput(order.deliveryDate));
     setEditProducts(order.products.map(prod => ({
       ...prod,
       newQuantity: prod.quantity
     })));
     setShowEditModal(true);
   }
+
   function handleProductQuantityChange(idx, value) {
     setEditProducts(prev =>
-      prev.map((p, i) => (i === idx ? { ...p, newQuantity: value } : p))
+      prev.map((p, i) =>
+        i === idx ? { ...p, newQuantity: Number(value) } : p
+      )
     );
   }
+
+  function getEditTotalAmount() {
+    return editProducts.reduce(
+      (sum, prod) =>
+        sum + (prod.productID.price || 0) * (prod.newQuantity || 0),
+      0
+    );
+  }
+
   async function handleEditSave() {
     try {
       const productsBody = editProducts.map(prod => ({
         productID: prod.productID._id,
-        quantity: Number(prod.newQuantity)
+        quantity: prod.newQuantity
       }));
+
       const res = await fetch(`http://localhost:5000/api/preorders/${editOrder._id}`, {
         method: "PUT",
         headers: {
@@ -94,25 +122,30 @@ function Profile({ userId, token }) {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
-          orderDate: editDate,
+          deliveryDate: editDeliveryDate,
           products: productsBody
         })
       });
+
       if (!res.ok) throw new Error("Could not update preorder.");
+
+      // Update local state
       setPreorders(prev =>
         prev.map(order =>
           order._id === editOrder._id
             ? {
                 ...order,
-                orderDate: editDate,
-                products: editProducts.map(prod => ({
-                  ...prod,
-                  quantity: Number(prod.newQuantity)
-                }))
+                deliveryDate: editDeliveryDate,
+                products: editProducts.map(p => ({
+                  ...p,
+                  quantity: p.newQuantity
+                })),
+                totalAmount: getEditTotalAmount()
               }
             : order
         )
       );
+
       setShowEditModal(false);
       setEditOrder(null);
     } catch (err) {
@@ -120,27 +153,18 @@ function Profile({ userId, token }) {
     }
   }
 
-  // ----- Helper: Calculate updated total price in modal -----
-  function getEditTotalAmount() {
-    return editProducts.reduce(
-      (sum, prod) =>
-        sum +
-        (prod.productID.price ? Number(prod.productID.price) : 0) *
-          (prod.newQuantity ? Number(prod.newQuantity) : 0),
-      0
-    );
-  }
-
   // ----- RENDER -----
   return (
     <div className="profile-container">
-      {/* Greeting */}
       <div className="profile-greeting">
         {user ? `Hello, ${user.username}!` : "Hello!"}
       </div>
+
       <h2 className="profile-title">Your Preorders</h2>
+
       {loading && <p className="profile-loading">Loading...</p>}
       {error && <p className="profile-error">{error}</p>}
+
       {!loading && !error && (
         <>
           {preorders.length === 0 ? (
@@ -150,15 +174,13 @@ function Profile({ userId, token }) {
               {preorders.map(order => (
                 <li key={order._id} className="profile-preorder-card">
                   <div className="profile-card-header">
-                    <span className="profile-preorder-date">
-                      {order.orderDate
-                        ? new Date(order.orderDate).toLocaleDateString()
-                        : "No Date"}
-                    </span>
+                    <span><b>Order Date:</b> {formatDateForDisplay(order.orderDate)}</span>
+                    <span><b>Delivery Date:</b> {formatDateForDisplay(order.deliveryDate)}</span>
                     <span className={`profile-status status-${order.orderStatus}`}>
                       {order.orderStatus}
                     </span>
                   </div>
+
                   <div className="profile-card-body">
                     <div><b>Branch:</b> {order.branchID?.branchName || "N/A"}</div>
                     <div>
@@ -179,6 +201,7 @@ function Profile({ userId, token }) {
                       </div>
                     )}
                   </div>
+
                   <div className="profile-card-actions">
                     <button
                       onClick={() => handleEditClick(order)}
@@ -216,21 +239,22 @@ function Profile({ userId, token }) {
         <div className="modal-overlay">
           <div className="modal">
             <h3>Edit Preorder</h3>
+
             <label>
-              Preorder Date:{" "}
+              Delivery Date:{" "}
               <input
                 type="date"
-                value={editDate}
-                onChange={e => setEditDate(e.target.value)}
+                value={editDeliveryDate}
+                onChange={e => setEditDeliveryDate(e.target.value)}
               />
             </label>
+
             <div>
               <h4>Products & Quantity:</h4>
               <ul>
                 {editProducts.map((prod, idx) => (
                   <li key={prod._id}>
-                    {/* Show line total as price * quantity */}
-                    {prod.productID.productName} (Rs. {(Number(prod.productID.price) * Number(prod.newQuantity)).toFixed(2)})
+                    {prod.productID.productName} (Rs. {(prod.productID.price * prod.newQuantity).toFixed(2)})
                     <input
                       type="number"
                       min="1"
@@ -244,6 +268,7 @@ function Profile({ userId, token }) {
                 Total Price: Rs. {getEditTotalAmount().toFixed(2)}
               </div>
             </div>
+
             <button onClick={handleEditSave}>Save Changes</button>
             <button onClick={() => setShowEditModal(false)}>Cancel</button>
           </div>
