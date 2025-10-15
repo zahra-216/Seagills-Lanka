@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useCart } from './CartContext'; 
 import './PreorderForm.css';
@@ -13,6 +13,7 @@ function PreorderForm() {
   const [deliveryDate, setDeliveryDate] = useState('');
   const [paymentOption, setPaymentOption] = useState('cash');
   const [error, setError] = useState('');
+  const [minDate, setMinDate] = useState('');
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   const token = localStorage.getItem('token');
@@ -24,17 +25,41 @@ function PreorderForm() {
     quantity: item.quantity
   }));
 
+  // Set min delivery date (tomorrow)
+  useEffect(() => {
+    const today = new Date();
+    today.setDate(today.getDate() + 1); // tomorrow
+    const yyyy = today.getFullYear();
+    const mm = String(today.getMonth() + 1).padStart(2, '0');
+    const dd = String(today.getDate()).padStart(2, '0');
+    setMinDate(`${yyyy}-${mm}-${dd}`);
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!address || !deliveryDate || !paymentOption) {
-      setError('Please fill out all fields');
+      setError('Please fill out all fields.');
       return;
     }
+
+    // Validate delivery date
+    const selectedDate = new Date(deliveryDate);
+    const today = new Date();
+    today.setHours(0, 0, 0, 0); // reset time
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+
+    if (selectedDate < tomorrow) {
+      setError("You can't choose today or a past date. Please select a date at least 1 day in advance.");
+      return;
+    }
+
     if (!products.length) {
       setError('Cart is empty.');
       return;
     }
+
     if (!user.id) {
       setError('User not found, please log in.');
       return;
@@ -109,6 +134,7 @@ function PreorderForm() {
             value={deliveryDate} 
             onChange={e => setDeliveryDate(e.target.value)} 
             required 
+            min={minDate} // user cannot select today or past
           />
         </div>
         <div className="form-group">
