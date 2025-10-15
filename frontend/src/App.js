@@ -35,7 +35,8 @@ import CoordinatorNotifications from "./components/coordinator/CoordinatorNotifi
 import RequestStatusCheck from "./components/customer/RequestStatusCheck";
 import AdminReports from "./components/admin/AdminReports";
 import PaymentIntegration from "./components/pos/PaymentIntegration";
-import RouteManagement from "./pages/RouteManagement"; // <-- import it
+import RouteManagement from "./pages/RouteManagement";
+import AboutUs from "./Component/About/AboutUs";  
 
 // Maps
 import DriverMap from "./components/DriverMap";
@@ -141,6 +142,14 @@ function App() {
           element={
             <Layout>
               <Cart />
+            </Layout>
+          }
+        />
+        <Route
+          path="/about"
+          element={
+            <Layout>
+              <AboutUs />
             </Layout>
           }
         />
