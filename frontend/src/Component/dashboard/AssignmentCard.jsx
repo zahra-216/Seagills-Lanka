@@ -2,9 +2,15 @@
 import React from "react";
 import styled from "styled-components";
 import theme from "../../styles/theme";
-import { FaTruck, FaMapMarkerAlt, FaUser } from "react-icons/fa";
+import {
+  FaTruck,
+  FaMapMarkerAlt,
+  FaUser,
+  FaRoute,
+  FaClock,
+} from "react-icons/fa";
 
-const AssignmentCard = ({ assignment }) => {
+const AssignmentCard = ({ assignment, scheduledStartTime }) => {
   return (
     <CardContainer>
       <CardTitle>
@@ -20,6 +26,7 @@ const AssignmentCard = ({ assignment }) => {
             <ItemValue>{assignment.truck}</ItemValue>
           </ItemInfo>
         </AssignmentItem>
+
         <AssignmentItem>
           <ItemIcon>
             <FaMapMarkerAlt />
@@ -29,6 +36,7 @@ const AssignmentCard = ({ assignment }) => {
             <ItemValue>{assignment.route}</ItemValue>
           </ItemInfo>
         </AssignmentItem>
+
         <AssignmentItem>
           <ItemIcon $secondary>
             <FaUser />
@@ -36,6 +44,18 @@ const AssignmentCard = ({ assignment }) => {
           <ItemInfo>
             <ItemLabel>Driver</ItemLabel>
             <ItemValue>{assignment.driver}</ItemValue>
+          </ItemInfo>
+        </AssignmentItem>
+
+        <AssignmentItem>
+          <ItemIcon $clock>
+            <FaClock />
+          </ItemIcon>
+          <ItemInfo>
+            <ItemLabel>Scheduled Start</ItemLabel>
+            <ItemValue>
+              {scheduledStartTime || assignment.scheduledStartTime || "Not Set"}
+            </ItemValue>
           </ItemInfo>
         </AssignmentItem>
       </AssignmentDetails>
@@ -86,11 +106,13 @@ const ItemIcon = styled.div`
       ? theme.colors.white
       : props.$secondary
       ? theme.colors.secondary
+      : props.$clock
+      ? "rgba(255, 193, 7, 0.9)"
       : "rgba(255, 255, 255, 0.2)"};
   color: ${(props) =>
     props.$primary
       ? theme.colors.primary
-      : props.$secondary
+      : props.$secondary || props.$clock
       ? theme.colors.primary
       : theme.colors.white};
   border-radius: ${theme.borderRadius.lg};

@@ -11,6 +11,9 @@ import {
   FaTimes,
   FaRoute,
   FaClock,
+  FaCheckCircle,
+  FaHourglassHalf,
+  FaCalendar,
 } from "react-icons/fa";
 import { truckRouteAPI, truckAPI, routeAPI } from "../services/api";
 import Modal from "../Component/Modal";
@@ -38,7 +41,6 @@ const SetSchedules = () => {
     message: "",
   });
 
-  // Remove body padding
   useEffect(() => {
     document.body.style.paddingTop = "0";
     return () => {
@@ -199,6 +201,33 @@ const SetSchedules = () => {
 
   const formatTime = (timeString) => {
     return timeString;
+  };
+
+  // NEW: Get status badge based on trip status
+  const getStatusBadge = (schedule) => {
+    const status = schedule.tripStatus || "scheduled";
+
+    switch (status) {
+      case "completed":
+        return (
+          <StatusBadge $status="completed">
+            <FaCheckCircle /> Completed
+          </StatusBadge>
+        );
+      case "in_progress":
+        return (
+          <StatusBadge $status="in_progress">
+            <FaHourglassHalf /> In Progress
+          </StatusBadge>
+        );
+      case "scheduled":
+      default:
+        return (
+          <StatusBadge $status="scheduled">
+            <FaCalendar /> Scheduled
+          </StatusBadge>
+        );
+    }
   };
 
   return (
@@ -383,7 +412,6 @@ const SetSchedules = () => {
                       </InfoIcon>
                       <InfoText>
                         {formatTime(schedule.startTime)}
-                        {/* Display end time only if it exists (meaning the run is complete) */}
                         {schedule.endTime
                           ? ` - ${formatTime(schedule.endTime)}`
                           : " (Run Pending)"}
@@ -391,6 +419,9 @@ const SetSchedules = () => {
                     </InfoRow>
 
                     <DateInfo>{formatDate(schedule.date)}</DateInfo>
+
+                    {/* NEW: Status Badge */}
+                    <StatusSection>{getStatusBadge(schedule)}</StatusSection>
                   </CardBody>
                 </ScheduleCard>
               ))}
@@ -800,6 +831,48 @@ const DateInfo = styled.div`
   color: ${theme.colors.textSecondary};
   font-size: ${theme.typography.fontSize.sm};
   text-align: center;
+`;
+
+// NEW: Status Badge Styles
+const StatusSection = styled.div`
+  margin-top: ${theme.spacing.md};
+  display: flex;
+  justify-content: center;
+`;
+
+const StatusBadge = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: ${theme.spacing.xs};
+  padding: ${theme.spacing.xs} ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.lg};
+  font-size: ${theme.typography.fontSize.xs};
+  font-weight: ${theme.typography.fontWeight.semibold};
+
+  ${(props) => {
+    switch (props.$status) {
+      case "completed":
+        return `
+          background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+          color: white;
+        `;
+      case "in_progress":
+        return `
+          background: linear-gradient(135deg, #ff9800 0%, #ffa726 100%);
+          color: white;
+        `;
+      case "scheduled":
+      default:
+        return `
+          background: linear-gradient(135deg, #2196f3 0%, #42a5f5 100%);
+          color: white;
+        `;
+    }
+  }}
+
+  svg {
+    font-size: ${theme.typography.fontSize.sm};
+  }
 `;
 
 export default SetSchedules;

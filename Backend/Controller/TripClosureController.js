@@ -5,6 +5,7 @@ const { Preorder } = require("../Model/PreorderModel");
 const EnrouteOrder = require("../Model/EnrouteOrderModel");
 const Incident = require("../Model/IncidentModel");
 const AssignedTruck = require("../Model/AssignedTruckModel");
+const TruckRoute = require("../Model/TruckRouteModel");
 const mongoose = require("mongoose");
 
 // Close trip and generate summary
@@ -206,6 +207,23 @@ const closeTripAndGenerateSummary = async (req, res) => {
     });
 
     const savedSummary = await tripSummary.save();
+
+    // NEW: Update the TruckRoute schedule with completion details
+    const schedule = await TruckRoute.findOne({
+      truckID,
+      date: { $gte: startOfDay, $lte: endOfDay },
+    });
+
+    if (schedule) {
+      schedule.tripStatus = "completed";
+      schedule.tripCompletedAt = new Date(tripEndTime);
+      schedule.endTime = new Date(tripEndTime).toLocaleTimeString("en-US", {
+        hour12: false,
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+      await schedule.save();
+    }
 
     // Populate for response
     await savedSummary.populate([
