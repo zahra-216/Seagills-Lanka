@@ -4,6 +4,7 @@ const { Schema } = mongoose;
 const supplierSchema = new Schema({
   supplierName: { type: String, required: true },
   contactNum: { type: String, required: true },
+  email:{ type:String , required: true },
   websiteLink: { type: String }
 }, { timestamps: true });
 
