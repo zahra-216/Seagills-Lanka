@@ -1,88 +1,79 @@
-const mongoose = require("mongoose");
 const ManageProductStock = require("../Model/ManageProductStockModel");
 
+// Get all stocks
+exports.viewStocks = async (req, res) => {
+  try {
+    const stocks = await ManageProductStock.find().populate(
+      "productID",
+      "productName"
+    );
+    res.json(stocks);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: "Error fetching stocks" });
+  }
+};
 
-// Register dummy Product and Branch models if not already registere
-if (!mongoose.models.Product) {
-  mongoose.model("Product", new mongoose.Schema({}, { strict: false }));
-}
-if (!mongoose.models.Branch) {
-  mongoose.model("Branch", new mongoose.Schema({}, { strict: false }));
-}
-if (!mongoose.models.User) {
-  mongoose.model("User", new mongoose.Schema({}, { strict: false }));
-}
-
-// Add new stock
+// Add stock
 exports.addStock = async (req, res) => {
   try {
-    const { productID, branchID, stockManagerID, stockLevel, lastRestockedDate } = req.body;
+    const { productID, stockLevel, lastRestockedDate } = req.body;
+
+    const existingStock = await ManageProductStock.findOne({ productID });
+    if (existingStock) {
+      return res
+        .status(400)
+        .json({ message: "Stock for this product already exists" });
+    }
 
     const stock = new ManageProductStock({
       productID,
-      branchID,
-      stockManagerID,
       stockLevel,
-      lastRestockedDate
+      lastRestockedDate,
     });
 
     await stock.save();
-    res.status(201).json({ message: "Stock added successfully", stock });
+    res.status(201).json(stock);
   } catch (err) {
     console.error(err);
-    if (err.code === 11000) {
-      return res.status(400).json({
-        message: "Duplicate entry for product, branch, and manager combination"
-      });
-    }
-    res.status(500).json({ message: "Server error", error: err.message });
+    res.status(500).json({ message: "Error adding stock" });
   }
 };
 
-// View all stock
-exports.getAllStock = async (req, res) => {
-  try {
-    const stocks = await ManageProductStock.find()
-      .populate("productID", "name")        //  populate product name
-      .populate("branchID", "name")         //  populate branch name
-      .populate("stockManagerID", "username email role"); //  populate manager info
-
-    res.status(200).json(stocks);
-  } catch (err) {
-    res.status(500).json({ message: "Server error", error: err.message });
-  }
-};
-
-// Update stock by ID
+// Update stock
 exports.updateStock = async (req, res) => {
   try {
     const { id } = req.params;
-    const updateData = req.body;
+    const { productID, stockLevel, lastRestockedDate } = req.body;
 
-    const updatedStock = await ManageProductStock.findByIdAndUpdate(
+    const stock = await ManageProductStock.findByIdAndUpdate(
       id,
-      updateData,
+      { productID, stockLevel, lastRestockedDate },
       { new: true }
     );
 
-    if (!updatedStock) return res.status(404).json({ message: "Stock not found" });
+    if (!stock)
+      return res.status(404).json({ message: "Stock record not found" });
 
-    res.status(200).json({ message: "Stock updated successfully", updatedStock });
+    res.json(stock);
   } catch (err) {
-    res.status(500).json({ message: "Server error", error: err.message });
+    console.error(err);
+    res.status(500).json({ message: "Error updating stock" });
   }
 };
 
-// Delete stock by ID
+// Delete stock
 exports.deleteStock = async (req, res) => {
   try {
     const { id } = req.params;
+    const stock = await ManageProductStock.findByIdAndDelete(id);
 
-    const deletedStock = await ManageProductStock.findByIdAndDelete(id);
-    if (!deletedStock) return res.status(404).json({ message: "Stock not found" });
+    if (!stock)
+      return res.status(404).json({ message: "Stock record not found" });
 
-    res.status(200).json({ message: "Stock deleted successfully" });
+    res.json({ message: "Stock deleted successfully" });
   } catch (err) {
-    res.status(500).json({ message: "Server error", error: err.message });
+    console.error(err);
+    res.status(500).json({ message: "Error deleting stock" });
   }
 };

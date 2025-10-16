@@ -45,6 +45,13 @@ const CloseTrip = () => {
   });
 
   useEffect(() => {
+    document.body.style.paddingTop = "0";
+    return () => {
+      document.body.style.paddingTop = "80px";
+    };
+  }, []);
+
+  useEffect(() => {
     fetchAssignmentData();
   }, []);
 

@@ -8,7 +8,8 @@ const {
   getUserById,
   getUsersByRole,
   getAllTruckDrivers,
-  getTruckDriverById
+  getTruckDriverById,
+  getCoordinatorWithBranch,
 } = require("../Controller/UserController");
 
 const router = express.Router();
@@ -20,6 +21,7 @@ router.post("/login", loginUser);
 // DeliveryCoordinator routes
 router.get("/delivery-coordinators", getAllDeliveryCoordinators);
 router.get("/delivery-coordinators/:id", getDeliveryCoordinatorById);
+router.get("/delivery-coordinators/:id/branch", getCoordinatorWithBranch);
 
 // TruckDriver routes
 router.get("/truck-drivers", getAllTruckDrivers);

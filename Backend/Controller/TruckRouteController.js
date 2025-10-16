@@ -2,8 +2,11 @@
 const TruckRoute = require("../Model/TruckRouteModel");
 const Truck = require("../Model/TruckModel");
 const Route = require("../Model/RouteModel");
+const AssignedTruck = require("../Model/AssignedTruckModel");
+const { Preorder } = require("../Model/PreorderModel");
+const checkRouteMatch = require("../Utils/checkRouteMatch");
 
-// CREATE: Insert a new truck-route assignment
+// CREATE: Insert a new truck-route assignment and auto-assign preorders
 const createTruckRoute = async (req, res, next) => {
   try {
     const { truckID, routeID, date, startTime } = req.body;
@@ -45,9 +48,93 @@ const createTruckRoute = async (req, res, next) => {
     });
 
     await truckRoute.save();
-    return res
-      .status(201)
-      .json({ message: "TruckRoute created successfully", truckRoute });
+
+    // AUTO-ASSIGN PREORDERS TO THIS TRUCK
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // Find the truck assignment for this truck on this date
+    const assignment = await AssignedTruck.findOne({
+      truckID,
+      date: { $gte: startOfDay, $lte: endOfDay },
+    });
+
+    if (!assignment) {
+      return res.status(201).json({
+        message:
+          "TruckRoute created successfully (no assignment found for auto-assignment)",
+        truckRoute,
+      });
+    }
+
+    const { branchID, category, deliveryCoordinatorID } = assignment;
+
+    // Normalize category for comparison (remove spaces, lowercase)
+    const normalizedCategory = category.replace(/\s+/g, "").toLowerCase();
+
+    const preorders = await Preorder.find({
+      branchID,
+      deliveryDate: { $gte: startOfDay, $lte: endOfDay },
+      orderStatus: { $in: ["pending", "assigned"] },
+    });
+
+    // Filter preorders manually to handle space variations
+    const matchingPreorders = preorders
+      .filter((preorder) => {
+        return preorder.categories.some((cat) => {
+          const normalizedPreorderCat = cat.replace(/\s+/g, "").toLowerCase();
+          return normalizedPreorderCat === normalizedCategory;
+        });
+      })
+      .filter((preorder) => {
+        // Check not already assigned for this category
+        return !preorder.assignedTrucks.some((truck) => {
+          const normalizedTruckCat = truck.category
+            .replace(/\s+/g, "")
+            .toLowerCase();
+          return normalizedTruckCat === normalizedCategory;
+        });
+      });
+
+    let assignedCount = 0;
+
+    // Check each preorder's address against the route
+    for (const preorder of matchingPreorders) {
+      // ✅ Changed from 'preorders'
+      const isMatch = await checkRouteMatch(preorder.address, route);
+
+      if (isMatch) {
+        // Add this truck to the preorder's assignedTrucks array
+        await Preorder.findByIdAndUpdate(preorder._id, {
+          $push: {
+            assignedTrucks: {
+              category,
+              truckID,
+              coordinatorID: deliveryCoordinatorID,
+              assignedAt: new Date(),
+            },
+          },
+          $set: {
+            orderStatus: "assigned",
+            lastUpdated: new Date(),
+          },
+        });
+        assignedCount++;
+      }
+    }
+
+    return res.status(201).json({
+      message: "TruckRoute created successfully",
+      truckRoute,
+      autoAssignment: {
+        totalPreordersChecked: matchingPreorders.length,
+        assignedToThisTruck: assignedCount,
+        category,
+        route: `${route.start.name} to ${route.end.name}`,
+      },
+    });
   } catch (err) {
     next(err);
   }

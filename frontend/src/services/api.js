@@ -117,6 +117,8 @@ export const userAPI = {
     apiClient.get("/users/delivery-coordinators"),
   getDeliveryCoordinatorById: (id) =>
     apiClient.get(`/users/delivery-coordinators/${id}`),
+  getCoordinatorWithBranch: (id) =>
+    apiClient.get(`/users/delivery-coordinators/${id}/branch`),
   getUsersByRole: (role) => apiClient.get(`/users/role/${role}`),
   getUserById: (id) => apiClient.get(`/users/${id}`),
 };

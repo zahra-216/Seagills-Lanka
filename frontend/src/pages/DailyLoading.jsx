@@ -47,7 +47,7 @@ const DailyLoading = () => {
 
   // --- Core Functionality (Logic & State) ---
 
-  // Filter products based on selected category (Memoized)
+  // Filter products based on assigned category
   const filteredProducts = useMemo(() => {
     if (!formData.truckCategory || products.length === 0) {
       return [];
@@ -55,9 +55,12 @@ const DailyLoading = () => {
 
     return products.filter((product) => {
       const productCategory = product.category
-        ? product.category.toLowerCase().trim()
+        ? product.category.replace(/\s+/g, "").toLowerCase().trim()
         : "";
-      const selectedCategory = formData.truckCategory.toLowerCase().trim();
+      const selectedCategory = formData.truckCategory
+        .replace(/\s+/g, "")
+        .toLowerCase()
+        .trim();
       return productCategory === selectedCategory;
     });
   }, [formData.truckCategory, products]);
@@ -128,6 +131,7 @@ const DailyLoading = () => {
             ...prev,
             truckID: myAssignment.truckID._id,
             coordinatorID: user.id,
+            truckCategory: myAssignment.category || "", // AUTO-POPULATE CATEGORY
           }));
         } else {
           setModal({
@@ -316,33 +320,20 @@ const DailyLoading = () => {
             </FormGroup>
 
             {/* 3. Date (Read-Only Input Field) */}
-            <FormGroup
-              label="Date"
-              type="input"
-              inputType="date"
-              name="date"
-              value={formData.date}
-              onChange={handleInputChange}
-              readOnly
-              min={new Date().toISOString().split("T")[0]}
-              max={new Date().toISOString().split("T")[0]}
-            />
+            <FormGroup label="Date" type="display" note="Today's Date">
+              {new Date(formData.date).toLocaleDateString("en-US", {
+                year: "numeric",
+                month: "long",
+                day: "numeric",
+              })}
+            </FormGroup>
 
-            {/* 4. Category (Select Field) - MOVED HERE */}
-            <FormGroup
-              label="Category *"
-              type="select"
-              name="truckCategory"
-              value={formData.truckCategory}
-              onChange={handleInputChange}
-              required
-            >
-              <option value="">Select category...</option>
-              {categories.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                </option>
-              ))}
+            {/* 4. Category (Display Field - Read-only) */}
+            <FormGroup label="Category" type="display" note="Assigned by Admin">
+              {formData.truckCategory
+                ? formData.truckCategory.charAt(0).toUpperCase() +
+                  formData.truckCategory.slice(1)
+                : "Loading..."}
             </FormGroup>
           </FormGrid>
 
