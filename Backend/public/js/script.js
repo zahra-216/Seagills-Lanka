@@ -248,8 +248,13 @@ function showBranchRoutes(branch, routes) {
         .then(r => r.json())
         .then(data => {
           const feat = data.features?.[0]; if (!feat) return;
+
+          // Draw the route
           routeLayers.branchRoute = drawORSFeature(feat, { color: "red", weight: 5 }).addTo(map);
-          map.fitBounds(routeLayers.branchRoute.getBounds());
+
+          // Smoothly fly to bounds with padding and max zoom
+          const bounds = routeLayers.branchRoute.getBounds();
+          map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 15 });
         })
         .catch(console.error);
     };
