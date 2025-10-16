@@ -7,25 +7,20 @@ function PreorderForm() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Get order total and order date from location state
   const { totalAmount, orderDate } = location.state || {};
 
-  // Local form state
   const [address, setAddress] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [paymentOption, setPaymentOption] = useState('cash');
   const [error, setError] = useState('');
 
-  // Get token and userId from localStorage for API use
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   const token = localStorage.getItem('token');
 
-  // Get cart items from context
   const { cartItems, clearCart } = useCart();
 
-  // Prepare products array for backend (change item.id to item._id if needed!)
   const products = cartItems.map(item => ({
-    productID: item.id,    // use item._id if your cart uses that key
+    productID: item.id,
     quantity: item.quantity
   }));
 
@@ -46,7 +41,7 @@ function PreorderForm() {
     }
 
     const preorderData = {
-      registeredCustomerID: user.id, // use user._id if that's your schema
+      registeredCustomerID: user.id,
       address,
       products,
       orderDate: orderDate || new Date(),
@@ -70,7 +65,7 @@ function PreorderForm() {
         return;
       }
 
-      clearCart(); // optionally clear cart on success
+      clearCart();
       navigate('/preorder', {
         state: {
           totalAmount,
@@ -118,7 +113,7 @@ function PreorderForm() {
         </div>
         <div className="form-group">
           <label>Payment Option</label>
-          <div>
+          <div className="payment-options">
             <label>
               <input 
                 type="radio" 
@@ -127,7 +122,7 @@ function PreorderForm() {
                 onChange={e => setPaymentOption(e.target.value)}
               /> Card
             </label>
-            <label style={{marginLeft: "14px"}}>
+            <label>
               <input 
                 type="radio" 
                 value="cash"

@@ -2,11 +2,14 @@
 const TruckRoute = require("../Model/TruckRouteModel");
 const Truck = require("../Model/TruckModel");
 const Route = require("../Model/RouteModel");
+const AssignedTruck = require("../Model/AssignedTruckModel");
+const { Preorder } = require("../Model/PreorderModel");
+const checkRouteMatch = require("../Utils/checkRouteMatch");
 
-// CREATE: Insert a new truck-route assignment
+// CREATE: Insert a new truck-route assignment and auto-assign preorders
 const createTruckRoute = async (req, res, next) => {
   try {
-    const { truckID, routeID, date, startTime, endTime } = req.body;
+    const { truckID, routeID, date, startTime } = req.body;
 
     // Validate truck exists
     const truck = await Truck.findById(truckID);
@@ -42,13 +45,96 @@ const createTruckRoute = async (req, res, next) => {
       routeID,
       date: new Date(date),
       startTime,
-      endTime,
     });
 
     await truckRoute.save();
-    return res
-      .status(201)
-      .json({ message: "TruckRoute created successfully", truckRoute });
+
+    // AUTO-ASSIGN PREORDERS TO THIS TRUCK
+    const startOfDay = new Date(date);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(date);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // Find the truck assignment for this truck on this date
+    const assignment = await AssignedTruck.findOne({
+      truckID,
+      date: { $gte: startOfDay, $lte: endOfDay },
+    });
+
+    if (!assignment) {
+      return res.status(201).json({
+        message:
+          "TruckRoute created successfully (no assignment found for auto-assignment)",
+        truckRoute,
+      });
+    }
+
+    const { branchID, category, deliveryCoordinatorID } = assignment;
+
+    // Normalize category for comparison (remove spaces, lowercase)
+    const normalizedCategory = category.replace(/\s+/g, "").toLowerCase();
+
+    const preorders = await Preorder.find({
+      branchID,
+      deliveryDate: { $gte: startOfDay, $lte: endOfDay },
+      orderStatus: { $in: ["pending", "assigned"] },
+    });
+
+    // Filter preorders manually to handle space variations
+    const matchingPreorders = preorders
+      .filter((preorder) => {
+        return preorder.categories.some((cat) => {
+          const normalizedPreorderCat = cat.replace(/\s+/g, "").toLowerCase();
+          return normalizedPreorderCat === normalizedCategory;
+        });
+      })
+      .filter((preorder) => {
+        // Check not already assigned for this category
+        return !preorder.assignedTrucks.some((truck) => {
+          const normalizedTruckCat = truck.category
+            .replace(/\s+/g, "")
+            .toLowerCase();
+          return normalizedTruckCat === normalizedCategory;
+        });
+      });
+
+    let assignedCount = 0;
+
+    // Check each preorder's address against the route
+    for (const preorder of matchingPreorders) {
+      // ✅ Changed from 'preorders'
+      const isMatch = await checkRouteMatch(preorder.address, route);
+
+      if (isMatch) {
+        // Add this truck to the preorder's assignedTrucks array
+        await Preorder.findByIdAndUpdate(preorder._id, {
+          $push: {
+            assignedTrucks: {
+              category,
+              truckID,
+              coordinatorID: deliveryCoordinatorID,
+              assignedAt: new Date(),
+            },
+          },
+          $set: {
+            orderStatus: "assigned",
+            lastUpdated: new Date(),
+          },
+        });
+        assignedCount++;
+      }
+    }
+
+    return res.status(201).json({
+      message: "TruckRoute created successfully",
+      truckRoute,
+      autoAssignment: {
+        totalPreordersChecked: matchingPreorders.length,
+        assignedToThisTruck: assignedCount,
+        category,
+        route: `${route.start.name} to ${route.end.name}`,
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -91,7 +177,7 @@ const getAllTruckRoutes = async (req, res, next) => {
 // UPDATE: Update truck-route by ID
 const updateTruckRoute = async (req, res, next) => {
   try {
-    const { truckID, routeID, date, startTime, endTime } = req.body;
+    const { truckID, routeID, date, startTime } = req.body;
     const updateData = {};
     if (truckID) updateData.truckID = truckID;
     if (routeID) updateData.routeID = routeID;
@@ -99,11 +185,10 @@ const updateTruckRoute = async (req, res, next) => {
       updateData.date = new Date(date);
     }
     if (startTime) updateData.startTime = startTime;
-    if (endTime) updateData.endTime = endTime;
 
     const truckRoute = await TruckRoute.findByIdAndUpdate(
       req.params.id,
-      updateData,
+      req.body,
       { new: true, runValidators: true }
     );
 
@@ -190,6 +275,91 @@ const getSchedulesByDate = async (req, res) => {
   }
 };
 
+// Start daily run - Update schedule when coordinator clicks "Start Daily Run"
+const startDailyRun = async (req, res) => {
+  try {
+    const { truckID, date } = req.body;
+
+    if (!truckID || !date) {
+      return res.status(400).json({
+        success: false,
+        message: "Truck ID and date are required",
+      });
+    }
+
+    const checkDate = new Date(date);
+    const startOfDay = new Date(checkDate);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(checkDate);
+    endOfDay.setHours(23, 59, 59, 999);
+
+    // Find the schedule for this truck and date
+    const schedule = await TruckRoute.findOne({
+      truckID,
+      date: { $gte: startOfDay, $lte: endOfDay },
+    });
+
+    if (!schedule) {
+      return res.status(404).json({
+        success: false,
+        message: "No schedule found for this truck and date",
+      });
+    }
+
+    // Check if already started
+    if (schedule.tripStartedAt) {
+      return res.status(400).json({
+        success: false,
+        message: "Daily run has already been started",
+        tripStartedAt: schedule.tripStartedAt,
+      });
+    }
+
+    // Update with current timestamp
+    schedule.tripStartedAt = new Date();
+    schedule.tripStatus = "in_progress";
+    await schedule.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Daily run started successfully",
+      tripStartedAt: schedule.tripStartedAt,
+      schedule,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error starting daily run",
+      error: error.message,
+    });
+  }
+};
+
+const getScheduleByTruckAndDate = async ({ truckID, date }) => {
+  // Set date range for the entire day (same logic as getSchedulesByDate)
+  const checkDate = new Date(date);
+  const startOfDay = new Date(checkDate);
+  startOfDay.setHours(0, 0, 0, 0);
+
+  const endOfDay = new Date(checkDate);
+  endOfDay.setHours(23, 59, 59, 999);
+
+  const schedule = await TruckRoute.findOne({
+    truckID: truckID,
+    date: { $gte: startOfDay, $lte: endOfDay },
+  })
+    .populate("truckID", "plateNo colour")
+    .populate({
+      path: "routeID",
+      populate: [
+        { path: "start", select: "name" },
+        { path: "end", select: "name" },
+      ],
+    });
+
+  return schedule;
+};
+
 module.exports = {
   createTruckRoute,
   getTruckRouteById,
@@ -198,4 +368,6 @@ module.exports = {
   deleteTruckRoute,
   getSchedulesByTruck,
   getSchedulesByDate,
+  getScheduleByTruckAndDate,
+  startDailyRun,
 };

@@ -31,7 +31,7 @@ const Header = ({ onSignOut }) => {
   );
 };
 
-// Styled Components (moved from AdminDashboard.jsx)
+// Styled Components
 const StyledHeader = styled.header`
   background: linear-gradient(
     135deg,

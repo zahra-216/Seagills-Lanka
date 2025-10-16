@@ -7,7 +7,7 @@ const mongoose = require("mongoose");
 const http = require("http");
 const socketio = require("socket.io");
 const path = require("path");
-require('dotenv').config();
+require("dotenv").config();
 
 const cors = require("cors");
 
@@ -52,6 +52,8 @@ const assignedTruckRouter = require("./Route/AssignedTruckRoute");
 const preorderRouter = require("./Route/PreorderRoute");
 const enrouteOrderRouter = require("./Route/EnrouteOrderRoute");
 const paymentRouter = require("./Route/PaymentRoute");
+const incidentRouter = require("./Route/IncidentRoute");
+const tripSummaryRouter = require("./Route/TripSummaryRoute");
 const orsRoute = require("./Route/ORSRoute"); // OpenRouteService
 
 // Mount routers
@@ -69,6 +71,8 @@ app.use("/api/assigned-trucks", assignedTruckRouter);
 app.use("/api/preorders", preorderRouter);
 app.use("/api/enroute-orders", enrouteOrderRouter);
 app.use("/api/payments", paymentRouter);
+app.use("/api/incidents", incidentRouter);
+app.use("/api/trip-summaries", tripSummaryRouter);
 app.use("/api/route", orsRoute);
 
 // ------------------------
@@ -97,7 +101,8 @@ const updateTruckLocations = async () => {
       if (!assignment) {
         truck.status = "idle";
         if (truck.branchID?.location?.coordinates?.length === 2) {
-          truck.currentLocation.coordinates = truck.branchID.location.coordinates;
+          truck.currentLocation.coordinates =
+            truck.branchID.location.coordinates;
         } else {
           truck.currentLocation.coordinates = [79.8612, 6.9271]; // fallback Colombo
         }

@@ -1,10 +1,10 @@
 // frontend/src/App.js
 import React from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
-import { ToastContainer } from 'react-toastify';
-import 'react-toastify/dist/ReactToastify.css';
-import CustomerRequestForm from './components/customer/CustomerRequestForm';
-import AddDeliveryNote from './components/customer/AddDeliveryNote';
+import { ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+import CustomerRequestForm from "./components/customer/CustomerRequestForm";
+import AddDeliveryNote from "./components/customer/AddDeliveryNote";
 import "./App.css";
 
 // Pages / Components
@@ -17,7 +17,7 @@ import DailyLoading from "./pages/DailyLoading";
 import VerifyOrders from "./pages/VerifyOrders";
 import AdminDashboard from "./pages/AdminDashboard";
 import TruckAssignment from "./pages/TruckAssignment";
-import TruckManagement from "./pages/TruckManagement"; 
+import TruckManagement from "./pages/TruckManagement";
 import SetSchedules from "./pages/SetSchedules";
 import EnRouteOrders from "./pages/EnRouteOrders";
 import UpdatePayments from "./pages/UpdatePayments";
@@ -28,13 +28,16 @@ import PreorderForm from "./Component/Preorder/PreorderForm";
 import Layout from "./Component/Layout/Layout";
 import Preorder from "./Component/Preorder/Preorder";
 import Profile from "./Component/Profile/Profile";
-import CoordinatorDashboard_Enroute from './components/coordinator/CoordinatorDashboard_Enroute';
-import AcceptRejectRequests from './components/coordinator/AcceptRejectRequests';
-import CoordinatorNotifications from './components/coordinator/CoordinatorNotifications';
-import RequestStatusCheck from './components/customer/RequestStatusCheck';
-import AdminReports from './components/admin/AdminReports';
-import PaymentIntegration from './components/pos/PaymentIntegration';
+import RecordIncident from "./pages/RecordIncident";
+import CoordinatorDashboard_Enroute from "./components/coordinator/CoordinatorDashboard_Enroute";
+import AcceptRejectRequests from "./components/coordinator/AcceptRejectRequests";
+import CoordinatorNotifications from "./components/coordinator/CoordinatorNotifications";
+import RequestStatusCheck from "./components/customer/RequestStatusCheck";
+import AdminReports from "./components/admin/AdminReports";
+import PaymentIntegration from "./components/pos/PaymentIntegration";
 import RouteManagement from "./pages/RouteManagement"; // <-- import it
+import CloseTrip from "./pages/CloseTrip";
+import Admin_Reports from "./pages/Admin_Reports";
 
 // Maps
 import DriverMap from "./components/DriverMap";
@@ -51,7 +54,8 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
 
   if (allowedRoles) {
     const user = JSON.parse(userStr);
-    if (!allowedRoles.includes(user.role)) return <Navigate to="/login" replace />;
+    if (!allowedRoles.includes(user.role))
+      return <Navigate to="/login" replace />;
   }
 
   return children;
@@ -179,12 +183,46 @@ function App() {
           }
         />
 
+        <Route
+          path="/admin/reports"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Admin_Reports />
+            </ProtectedRoute>
+          }
+        />
+
         {/* Delivery Coordinator Routes - Protected */}
         <Route
           path="/coordinator-dashboard"
           element={
             <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
               <CoordinatorDashboard />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/record-incident"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <RecordIncident />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/close-trip"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <CloseTrip />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/trip-report"
+          element={
+            <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
+              <div>Trip Report View</div>
             </ProtectedRoute>
           }
         />
