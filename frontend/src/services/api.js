@@ -170,6 +170,22 @@ export const preorderAPI = {
   createPreorder: (data) => apiClient.post("/preorders", data),
 };
 
+// Default Stock API
+export const categoryDefaultStockAPI = {
+  getByCategory: (category) =>
+    apiClient.get(
+      `/category-default-stock/category/${encodeURIComponent(category)}`
+    ),
+  getAll: () => apiClient.get("/category-default-stock"),
+  upsert: (data) => apiClient.post("/category-default-stock", data),
+  updateProduct: (data) =>
+    apiClient.put("/category-default-stock/product/update", data),
+  deleteProduct: (category, productID) =>
+    apiClient.delete(
+      `/category-default-stock/${encodeURIComponent(category)}/${productID}`
+    ),
+};
+
 // Truck API
 export const truckAPI = {
   getAllTrucks: () => apiClient.get("/trucks"),

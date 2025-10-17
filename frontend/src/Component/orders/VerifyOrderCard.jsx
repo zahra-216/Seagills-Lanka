@@ -4,7 +4,12 @@ import styled from "styled-components";
 import { FaCheckCircle, FaUser, FaMapMarkerAlt, FaPhone } from "react-icons/fa";
 import theme from "../../styles/theme";
 
-const VerifyOrderCard = ({ preorder, isVerified, onToggleVerify }) => {
+const VerifyOrderCard = ({
+  preorder,
+  isVerified,
+  onToggleVerify,
+  hideCheckbox,
+}) => {
   return (
     <OrderCard>
       <OrderHeader>
@@ -13,20 +18,22 @@ const VerifyOrderCard = ({ preorder, isVerified, onToggleVerify }) => {
           <StatusBadge status={preorder.orderStatus}>
             {preorder.orderStatus}
           </StatusBadge>
-          <CheckboxWrapper>
-            <Checkbox
-              type="checkbox"
-              checked={isVerified}
-              onChange={onToggleVerify}
-              id={`verify-${preorder._id}`}
-            />
-            <CheckboxLabel htmlFor={`verify-${preorder._id}`}>
-              {isVerified ? (
-                <FaCheckCircle style={{ color: theme.colors.success }} />
-              ) : null}
-              Verify Order
-            </CheckboxLabel>
-          </CheckboxWrapper>
+          {!hideCheckbox && (
+            <CheckboxWrapper>
+              <Checkbox
+                type="checkbox"
+                checked={isVerified}
+                onChange={onToggleVerify}
+                id={`verify-${preorder._id}`}
+              />
+              <CheckboxLabel htmlFor={`verify-${preorder._id}`}>
+                {isVerified ? (
+                  <FaCheckCircle style={{ color: theme.colors.success }} />
+                ) : null}
+                Verify Order
+              </CheckboxLabel>
+            </CheckboxWrapper>
+          )}
         </HeaderRight>
       </OrderHeader>
 

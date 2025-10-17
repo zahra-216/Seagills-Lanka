@@ -3,7 +3,7 @@ import React, { useState, useEffect } from "react";
 import styled from "styled-components";
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
-import { FaTruck, FaBoxOpen } from "react-icons/fa";
+import { FaTruck, FaBoxOpen, FaCheckCircle } from "react-icons/fa";
 import { assignedTruckAPI, preorderAPI } from "../services/api";
 import Modal from "../Component/Modal";
 import VerifyOrdersHeader from "../Component/orders/VerifyOrdersHeader";
@@ -15,6 +15,8 @@ const VerifyOrders = () => {
   const [preorders, setPreorders] = useState([]);
   const [verifiedOrders, setVerifiedOrders] = useState([]);
   const [todayAssignment, setTodayAssignment] = useState(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [isVerificationCompleted, setIsVerificationCompleted] = useState(false);
 
   const [modal, setModal] = useState({
     isOpen: false,
@@ -92,7 +94,28 @@ const VerifyOrders = () => {
       const response = await preorderAPI.getPreordersByTruck(truckId, date);
 
       if (response.data) {
-        setPreorders(response.data.preorders || []);
+        // Map preorderProducts to products to match component expectations
+        const normalizedPreorders = (response.data.preorders || []).map(
+          (preorder) => ({
+            ...preorder,
+            products: (
+              preorder.preorderProducts ||
+              preorder.products ||
+              []
+            ).map((product) => ({
+              ...product,
+              // Ensure productID object structure for compatibility
+              productID: {
+                _id: product.productID,
+                productName: product.productName,
+                unit: product.unit,
+              },
+              quantity: product.quantity,
+              unit: product.unit,
+            })),
+          })
+        );
+        setPreorders(normalizedPreorders);
       } else {
         setModal({
           isOpen: true,
@@ -116,7 +139,12 @@ const VerifyOrders = () => {
     }
   };
 
-  const handleToggleVerify = (orderId) => {
+  const handleToggleVerify = (orderId, orderStatus) => {
+    // Don't allow toggling if already verified
+    if (orderStatus === "verified") {
+      return;
+    }
+
     setVerifiedOrders((prev) =>
       prev.includes(orderId)
         ? prev.filter((id) => id !== orderId)
@@ -125,19 +153,24 @@ const VerifyOrders = () => {
   };
 
   const handleSelectAll = () => {
-    if (verifiedOrders.length === preorders.length) {
+    // Only include orders that are not yet verified
+    const unverifiedOrderIds = preorders
+      .filter((p) => p.orderStatus !== "verified")
+      .map((p) => p._id);
+
+    if (verifiedOrders.length === unverifiedOrderIds.length) {
       setVerifiedOrders([]);
     } else {
-      setVerifiedOrders(preorders.map((p) => p._id));
+      setVerifiedOrders(unverifiedOrderIds);
     }
   };
 
   const handleCompleteVerification = async () => {
     try {
+      setSubmitting(true);
       const userStr = localStorage.getItem("user");
       const user = JSON.parse(userStr);
 
-      // Verify all selected orders
       for (const orderId of verifiedOrders) {
         await preorderAPI.verifyPreorder(orderId, {
           verificationStatus: "verified",
@@ -145,10 +178,19 @@ const VerifyOrders = () => {
         });
       }
 
+      setPreorders((prev) =>
+        prev.map((p) =>
+          verifiedOrders.includes(p._id) ? { ...p, orderStatus: "verified" } : p
+        )
+      );
+
+      setVerifiedOrders([]);
+      setIsVerificationCompleted(true);
+
       setModal({
         isOpen: true,
         type: "success",
-        title: "Verification Complete",
+        title: "Success!",
         message: "All pre-orders have been verified successfully!",
       });
 
@@ -163,6 +205,8 @@ const VerifyOrders = () => {
         title: "Verification Failed",
         message: err.response?.data?.message || "Failed to verify orders",
       });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -178,8 +222,15 @@ const VerifyOrders = () => {
   }
 
   const username = JSON.parse(localStorage.getItem("user") || "{}").username;
-  const allVerified =
-    verifiedOrders.length === preorders.length && preorders.length > 0;
+
+  // Count unverified orders
+  const unverifiedCount = preorders.filter(
+    (p) => p.orderStatus !== "verified"
+  ).length;
+
+  // Check if all unverified orders are selected
+  const allUnverifiedSelected =
+    unverifiedCount > 0 && verifiedOrders.length === unverifiedCount;
 
   return (
     <PageContainer>
@@ -208,11 +259,6 @@ const VerifyOrders = () => {
                 <span>Truck: {todayAssignment.truckID.plateNo}</span>
               </TruckInfo>
             )}
-            {preorders.length > 0 && (
-              <SelectAllText onClick={handleSelectAll}>
-                Select All ({verifiedOrders.length}/{preorders.length})
-              </SelectAllText>
-            )}
           </HeaderRight>
         </PageHeader>
 
@@ -228,24 +274,44 @@ const VerifyOrders = () => {
           </EmptyState>
         ) : (
           <>
+            <SelectAllSection>
+              {unverifiedCount > 0 && (
+                <SelectAllText onClick={handleSelectAll}>
+                  Select All ({verifiedOrders.length}/{unverifiedCount})
+                </SelectAllText>
+              )}
+            </SelectAllSection>
+
             <OrdersGrid>
               {preorders.map((preorder) => (
-                <VerifyOrderCard
-                  key={preorder._id}
-                  preorder={preorder}
-                  isVerified={verifiedOrders.includes(preorder._id)}
-                  onToggleVerify={() => handleToggleVerify(preorder._id)}
-                />
+                <VerifyOrderCardWrapper key={preorder._id}>
+                  <VerifyOrderCard
+                    preorder={preorder}
+                    isVerified={verifiedOrders.includes(preorder._id)}
+                    onToggleVerify={() =>
+                      handleToggleVerify(preorder._id, preorder.orderStatus)
+                    }
+                    isDisabled={preorder.orderStatus === "verified"}
+                    hideCheckbox={
+                      isVerificationCompleted ||
+                      preorder.orderStatus === "verified"
+                    }
+                  />
+                </VerifyOrderCardWrapper>
               ))}
             </OrdersGrid>
 
             <VerificationFooter>
               <CompleteVerificationButton
                 onClick={handleCompleteVerification}
-                disabled={!allVerified}
-                $allVerified={allVerified}
+                disabled={!allUnverifiedSelected || submitting}
+                $allVerified={allUnverifiedSelected && !submitting}
               >
-                Complete Verification
+                {submitting
+                  ? "Verifying..."
+                  : allUnverifiedSelected
+                  ? "Complete Verification"
+                  : "All pre-orders verified for today"}
               </CompleteVerificationButton>
             </VerificationFooter>
           </>
@@ -350,11 +416,18 @@ const TruckInfo = styled.div`
   box-shadow: 0 2px 8px ${theme.colors.shadow};
 `;
 
+const SelectAllSection = styled.div`
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: ${theme.spacing.lg};
+`;
+
 const SelectAllText = styled.span`
   color: ${theme.colors.primary};
   font-weight: ${theme.typography.fontWeight.semibold};
   cursor: pointer;
   text-decoration: underline;
+  font-size: ${theme.typography.fontSize.base};
 
   &:hover {
     color: ${theme.colors.primaryDark};
@@ -394,6 +467,26 @@ const OrdersGrid = styled.div`
   gap: ${theme.spacing.lg};
 `;
 
+const VerifyOrderCardWrapper = styled.div`
+  position: relative;
+`;
+
+const VerifiedBadge = styled.div`
+  position: absolute;
+  top: -12px;
+  right: -12px;
+  background: ${theme.colors.success};
+  color: white;
+  padding: ${theme.spacing.sm} ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.lg};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  font-size: ${theme.typography.fontSize.sm};
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.xs};
+  box-shadow: 0 2px 8px ${theme.colors.shadowMedium};
+`;
+
 const VerificationFooter = styled.div`
   margin-top: ${theme.spacing.xl};
   padding-top: ${theme.spacing.lg};
@@ -416,13 +509,13 @@ const CompleteVerificationButton = styled.button`
   border: none;
   border-radius: ${theme.borderRadius.md};
   font-weight: ${theme.typography.fontWeight.semibold};
-  cursor: ${(props) => (props.$allVerified ? "pointer" : "not-allowed")};
+  cursor: ${(props) => (props.disabled ? "not-allowed" : "pointer")};
   transition: all ${theme.transitions.normal};
-  opacity: ${(props) => (props.$allVerified ? 1 : 0.6)};
+  opacity: ${(props) => (props.disabled ? 0.6 : 1)};
 
   &:hover {
-    transform: ${(props) => (props.$allVerified ? "translateY(-2px)" : "none")};
+    transform: ${(props) => (props.disabled ? "none" : "translateY(-2px)")};
     box-shadow: ${(props) =>
-      props.$allVerified ? `0 4px 12px ${theme.colors.shadowMedium}` : "none"};
+      props.disabled ? "none" : `0 4px 12px ${theme.colors.shadowMedium}}`};
   }
 `;

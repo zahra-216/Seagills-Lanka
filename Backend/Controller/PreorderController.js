@@ -34,11 +34,15 @@ const getPreordersByTruck = async (req, res) => {
     const { date } = req.query;
 
     if (!mongoose.Types.ObjectId.isValid(truckId)) {
-      return res.status(400).json({ message: "Invalid truck ID format" });
+      return res.status(400).json({
+        success: false,
+        message: "Invalid truck ID format",
+      });
     }
 
     if (!date) {
       return res.status(400).json({
+        success: false,
         message:
           "Delivery date is required to find assigned pre-orders for a truck.",
       });
@@ -54,28 +58,42 @@ const getPreordersByTruck = async (req, res) => {
     const assignedPreorders = await Preorder.find({
       deliveryDate: { $gte: startOfDay, $lte: endOfDay },
       "assignedTruck.truckID": truckId,
-      // We only care about orders that are assigned but not yet completed/failed/returned
-      orderStatus: { $in: ["assigned", "out_for_delivery", "pending"] },
+      orderStatus: {
+        $in: ["assigned", "out_for_delivery", "pending", "verified"],
+      },
     })
       .populate("registeredCustomerID", "firstName lastName email telephone")
       .populate("branchID", "branchName location address")
       .sort({ orderDate: 1 });
 
-    if (!assignedPreorders.length) {
-      return res.status(404).json({
-        message:
-          "No pre-orders are assigned to this truck for the specified date.",
-      });
-    }
-
-    // 3. Enrich the preorders
+    // 3. Enrich each preorder with its products
     const enrichedPreorders = await Promise.all(
-      assignedPreorders.map((preorder) => enrichPreorder(preorder))
+      assignedPreorders.map(async (preorder) => {
+        // Fetch all products for this preorder
+        const preorderProducts = await PreorderProduct.find({
+          preorderID: preorder._id,
+        }).populate("productID", "productName price category");
+
+        // Convert to plain object and add products
+        const preorderObj = preorder.toObject();
+        preorderObj.preorderProducts = preorderProducts.map((pp) => ({
+          productID: pp.productID._id,
+          productName: pp.productID.productName,
+          quantity: pp.quantity,
+          unit: pp.unit,
+        }));
+
+        return preorderObj;
+      })
     );
 
-    // 4. Send the successful response
+    // 4. Return success response (even if empty)
     res.status(200).json({
-      message: "Assigned pre-orders retrieved successfully",
+      success: true,
+      message:
+        enrichedPreorders.length > 0
+          ? "Assigned pre-orders retrieved successfully"
+          : "No pre-orders assigned to this truck for the specified date",
       truckId,
       date: date,
       count: enrichedPreorders.length,

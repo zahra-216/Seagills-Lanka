@@ -1,5 +1,5 @@
 // src/pages/EnRouteOrders.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import styled from "styled-components";
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
@@ -13,7 +13,7 @@ import {
   FaDollarSign,
   FaTimes,
 } from "react-icons/fa";
-import { enrouteOrderAPI, productAPI } from "../services/api";
+import { enrouteOrderAPI, productAPI, assignedTruckAPI } from "../services/api";
 import Modal from "../Component/Modal";
 
 const EnRouteOrders = () => {
@@ -23,6 +23,7 @@ const EnRouteOrders = () => {
   const [filteredProducts, setFilteredProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [todayAssignment, setTodayAssignment] = useState(null);
 
   const [formData, setFormData] = useState({
     customerLocation: "",
@@ -48,7 +49,6 @@ const EnRouteOrders = () => {
 
   const units = ["kg", "g", "nos", "pcs", "bunch"];
   const paymentMethods = ["cash", "card"];
-  const categories = ["fish", "meat", "veg & spices", "fruits"];
 
   // Remove body padding
   useEffect(() => {
@@ -60,6 +60,7 @@ const EnRouteOrders = () => {
 
   useEffect(() => {
     fetchData();
+    fetchTodayAssignment();
   }, []);
 
   const fetchData = async () => {
@@ -84,15 +85,62 @@ const EnRouteOrders = () => {
     }
   };
 
+  const fetchTodayAssignment = useCallback(async () => {
+    try {
+      const userStr = localStorage.getItem("user");
+      if (!userStr) {
+        navigate("/login");
+        return;
+      }
+
+      const user = JSON.parse(userStr);
+      const today = new Date().toISOString().split("T")[0];
+
+      const response = await assignedTruckAPI.getAssignmentsByDate(today);
+
+      if (response.data.success && response.data.assignments.length > 0) {
+        const myAssignment = response.data.assignments.find(
+          (a) => a.deliveryCoordinatorID._id === user.id
+        );
+
+        if (myAssignment) {
+          setTodayAssignment(myAssignment);
+          setFormData((prev) => ({
+            ...prev,
+            truckCategory: myAssignment.category || "",
+          }));
+        } else {
+          setModal({
+            isOpen: true,
+            type: "error",
+            title: "No Assignment Found",
+            message: "No truck has been assigned to you for today",
+          });
+        }
+      }
+    } catch (err) {
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "Failed to Load Assignment",
+        message: err.response?.data?.message || err.message,
+      });
+    }
+  }, [navigate]);
+
   // Filter products when category changes
   useEffect(() => {
     if (formData.truckCategory) {
-      const filtered = products.filter(
-        (product) =>
-          product.category &&
-          product.category.toLowerCase().trim() ===
-            formData.truckCategory.toLowerCase().trim()
-      );
+      const filtered = products.filter((product) => {
+        const productCategory = product.category
+          ? product.category.replace(/\s+/g, "").toLowerCase().trim()
+          : "";
+        const selectedCategory = formData.truckCategory
+          .replace(/\s+/g, "")
+          .toLowerCase()
+          .trim();
+        return productCategory === selectedCategory;
+      });
       setFilteredProducts(filtered);
     } else {
       setFilteredProducts(products);
@@ -116,9 +164,14 @@ const EnRouteOrders = () => {
   };
 
   const handleInputChange = (e) => {
+    const { name, value } = e.target;
+
+    // Prevent category from being changed by user input
+    if (name === "truckCategory") return;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: value,
     });
   };
 
@@ -352,19 +405,12 @@ const EnRouteOrders = () => {
                 <SectionTitle>Order Information</SectionTitle>
                 <FormGroup>
                   <Label>Truck Category *</Label>
-                  <Select
-                    name="truckCategory"
-                    value={formData.truckCategory}
-                    onChange={handleInputChange}
-                    required
-                  >
-                    <option value="">Select category...</option>
-                    {categories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                      </option>
-                    ))}
-                  </Select>
+                  <ReadOnlySelect>
+                    {formData.truckCategory
+                      ? formData.truckCategory.charAt(0).toUpperCase() +
+                        formData.truckCategory.slice(1)
+                      : "Loading..."}
+                  </ReadOnlySelect>
                 </FormGroup>
               </FormSection>
               <Divider />
@@ -1083,6 +1129,18 @@ const PaymentBadge = styled.div`
   font-size: ${theme.typography.fontSize.xs};
   font-weight: ${theme.typography.fontWeight.semibold};
   text-transform: uppercase;
+`;
+
+const ReadOnlySelect = styled.div`
+  padding: ${theme.spacing.md};
+  border: 1px solid ${theme.colors.border};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.base};
+  background: ${theme.colors.background};
+  color: ${theme.colors.textSecondary};
+  display: flex;
+  align-items: center;
+  font-weight: ${theme.typography.fontWeight.medium};
 `;
 
 export default EnRouteOrders;
