@@ -1,5 +1,7 @@
 // frontend/src/App.js
 import React from "react";
+import { toast } from "react-toastify";
+
 import { Routes, Route, Navigate } from "react-router-dom";
 import "./App.css";
 import Home from "./Component/Home/Home";
@@ -21,6 +23,10 @@ import PreorderForm from "./Component/Preorder/PreorderForm";
 import Layout from "./Component/Layout/Layout";
 import Preorder from "./Component/Preorder/Preorder";
 import Profile from "./Component/Profile/Profile";
+import Inventory from "./pages/inventory";
+import Stock from "./pages/stock";
+import Suppliers from "./pages/supplier";
+import InventoryPage from "./pages/inventorypage";
 
 // Protected Route Component
 const ProtectedRoute = ({ children, allowedRoles }) => {
@@ -142,6 +148,49 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["Admin"]}>
               <SetSchedules />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/stock-dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Inventory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/inventory"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Inventory />
+            </ProtectedRoute>
+          }
+        />
+        {/*-------- Inventory Management -------- */}
+
+        <Route
+          path="/admin/inventory/inventorypage"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <InventoryPage />
+            </ProtectedRoute>
+          }
+        />
+        
+        <Route
+          path="/admin/inventory/supplier"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Suppliers />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/inventory/stock"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Stock />
             </ProtectedRoute>
           }
         />

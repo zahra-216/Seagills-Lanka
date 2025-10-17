@@ -12,6 +12,7 @@ import {
   FaChartLine,
   FaClipboardList,
   FaUsersCog,
+  FaBoxOpen,
 } from "react-icons/fa";
 import Modal from "../Component/Modal";
 import { truckAPI, userAPI } from "../services/api";
@@ -109,6 +110,13 @@ const AdminDashboard = () => {
       description: "User management",
       path: "/admin/users",
       color: "#AB47BC",
+    },
+    {
+      icon: <FaBoxOpen  />,
+      title: "Manage Stock",
+      description: "Stock management",
+      path: "/admin/inventory",
+      color: "#cf6824ff",
     },
   ];
 

@@ -1,39 +1,38 @@
 // Backend/app.js
-//uEAo9r3DN1CqWCJZ
-
 // Dependencies
 const express = require("express");
 const mongoose = require("mongoose");
 const http = require("http");
 const socketio = require("socket.io");
 const path = require("path");
+const cors = require("cors");
 
 const app = express(); // create express app instance
 
-const cors = require("cors");
+// Middleware setup
 app.use(cors());
 
 // Body parser middleware
 app.use(express.json());
 
-//middleware to parse URL-encoded data
+// Middleware to parse URL-encoded data
 app.use(express.urlencoded({ extended: true }));
 
-// Create HTTP server and wrap app
-const server = http.createServer(app);
-
-// Setup socket.io
-const io = socketio(server);
+// *** Add the simple middleware from the 1st version ***
+app.use((req, res, next) => {
+  console.log("Middleware working...");
+  next();
+});
 
 // EJS setup
 app.set("view engine", "ejs");
 app.use(express.static(path.join(__dirname, "public")));
 
-app.get("/", (req, res) => {
-  res.render("index");
-});
+// Create HTTP server and wrap app for socket.io
+const server = http.createServer(app);
+const io = socketio(server);
 
-// Routers
+// Routes (import routers)
 const userRoutes = require("./Route/UserRoute");
 const productRoutes = require("./Route/ProductRoute");
 const truckRouter = require("./Route/TruckRoute");
@@ -42,33 +41,42 @@ const routeRouter = require("./Route/RouteRoute");
 const truckRouteRouter = require("./Route/TruckRouteRoute");
 const manageProductStockRoutes = require("./Route/ManageProductStockRoute");
 const supplierRoutes = require("./Route/SupplierRoute");
-const productRouter = require("./Route/ProductRoute");
 const driverRouter = require("./Route/DriverRoute");
 const dailyLoadingRouter = require("./Route/DailyLoadingRoute");
 const assignedTruckRouter = require("./Route/AssignedTruckRoute");
 const preorderRouter = require("./Route/PreorderRoute");
 const enrouteOrderRouter = require("./Route/EnrouteOrderRoute");
 const paymentRouter = require("./Route/PaymentRoute");
-const orsRoute = require("./Route/ORSRoute"); // Route for OpenRouteService
+const orsRoute = require("./Route/ORSRoute");
+const inventoryRoutes = require('./Route/inventory'); // Import inventory routes
 
+// Mount routes with prefixes
 app.use("/api/users", userRoutes);
 app.use("/api/products", productRoutes);
 app.use("/api/trucks", truckRouter);
 app.use("/branches", branchRouter);
 app.use("/routes", routeRouter);
 app.use("/truck-routes", truckRouteRouter);
+
+// *** Add the simple routes from 1st version explicitly as well ***
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
-app.use("/api/products", productRouter);
+app.use('/api/inventory', inventoryRoutes); // Use inventory routes);
+
 app.use("/api/drivers", driverRouter);
 app.use("/api/daily-loadings", dailyLoadingRouter);
 app.use("/api/assigned-trucks", assignedTruckRouter);
 app.use("/api/preorders", preorderRouter);
 app.use("/api/enroute-orders", enrouteOrderRouter);
 app.use("/api/payments", paymentRouter);
-app.use("/api/route", orsRoute); // ORS route
+app.use("/api/route", orsRoute);
 
-// Track connected users
+// Serve the main page
+app.get("/", (req, res) => {
+  res.render("index");
+});
+
+// Socket.io connection handling
 let connectedUsers = 0;
 
 io.on("connection", (socket) => {
@@ -76,7 +84,7 @@ io.on("connection", (socket) => {
   console.log(`User connected: ${socket.id}`);
   console.log(`Total users being tracked: ${connectedUsers}`);
 
-  // Receive device location
+  // Receive device location and broadcast to all
   socket.on("send-location", (data) => {
     io.emit("receive-location", { id: socket.id, ...data });
   });
@@ -90,15 +98,15 @@ io.on("connection", (socket) => {
   });
 });
 
-// MongoDB connect + start server
+// Connect to MongoDB and start the server
 mongoose
   .connect(
     "mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka"
   )
   .then(() => console.log("Connected to MongoDB"))
   .then(() => {
-    server.listen(5000, () =>
-      console.log("Server running on http://localhost:5000")
-    );
+    server.listen(5000, () => {
+      console.log("Server running on http://localhost:5000");
+    });
   })
   .catch((err) => console.log(err));
