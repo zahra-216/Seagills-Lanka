@@ -1,3 +1,4 @@
+// Backend/Model/EnrouteOrderModel.js
 const mongoose = require("mongoose");
 const { Schema } = mongoose;
 
@@ -29,7 +30,6 @@ const enrouteOrderSchema = new Schema(
         },
       },
     ],
-    totalAmount: { type: Number, required: true, min: 0 },
     paymentMethod: {
       type: String,
       enum: ["cash", "card"],
@@ -38,30 +38,44 @@ const enrouteOrderSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "delivered", "failed"],
+      enum: [
+        "pending",
+        "Pending",
+        "delivered",
+        "Completed",
+        "failed",
+        "Failed",
+      ],
       default: "pending",
     },
     lastUpdated: { type: Date, default: Date.now },
-      // Acceptance tracking
-  acceptedAt: { type: Date },
-  estimatedArrival: { type: Date },
-  coordinatorNotes: { type: String, default: "" },
-  
-  // Rejection tracking
-  rejectedAt: { type: Date },
-  rejectionReason: { type: String },
-  
-  // Delivery tracking
-  deliveredAt: { type: Date },
-  // Billing integration (for POS system integration)
-  billGenerated: { type: Boolean, default: false },
-  totalAmount: { type: Number, default: 0 },
-  paymentStatus: { 
-    type: String, 
-    enum: ['pending', 'paid', 'failed'], 
-    default: 'pending' 
-  },
-  billNumber: { type: String },
+    // Acceptance tracking
+    acceptedAt: { type: Date },
+    estimatedArrival: { type: Date },
+    coordinatorNotes: { type: String, default: "" },
+
+    // Rejection tracking
+    rejectedAt: { type: Date },
+    rejectionReason: { type: String },
+
+    // Delivery tracking
+    deliveredAt: { type: Date },
+    // Billing integration (for POS system integration)
+    billGenerated: { type: Boolean, default: false },
+    totalAmount: { type: Number, default: 0 },
+    paymentStatus: {
+      type: String,
+      enum: [
+        "pending",
+        "Pending",
+        "delivered",
+        "Completed",
+        "failed",
+        "Failed",
+      ],
+      default: "pending",
+    },
+    billNumber: { type: String },
   },
   { timestamps: true }
 );

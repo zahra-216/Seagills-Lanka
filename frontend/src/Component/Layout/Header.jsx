@@ -7,6 +7,7 @@ import { FaTruck } from "react-icons/fa";
 const Header = ({ onSignOut }) => {
   const user = JSON.parse(localStorage.getItem("user") || "{}");
   const userName = user.username || "Admin";
+  const userRole = user.role || "User";
 
   return (
     <StyledHeader>
@@ -23,7 +24,7 @@ const Header = ({ onSignOut }) => {
       <UserSection>
         <UserInfo>
           <UserName>{userName}</UserName>
-          <UserRole>Admin</UserRole>
+          <UserRole>{userRole}</UserRole>
         </UserInfo>
         <SignOutButton onClick={onSignOut}>Sign Out</SignOutButton>
       </UserSection>

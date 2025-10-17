@@ -9,6 +9,8 @@ import {
   FaMapMarkedAlt,
   FaSearchLocation,
   FaClock,
+  FaBoxes,
+  FaBoxOpen,
 } from "react-icons/fa";
 import theme from "../../styles/theme";
 
@@ -28,13 +30,6 @@ export const quickActions = [
     color: "#FFA726",
   },
   {
-    icon: <FaChartLine />,
-    title: "View Reports",
-    description: "Analytics and reports",
-    path: "/admin/reports",
-    color: "#66BB6A",
-  },
-  {
     icon: <FaUsersCog />,
     title: "Manage Users",
     description: "User management",
@@ -42,11 +37,25 @@ export const quickActions = [
     color: "#AB47BC",
   },
   {
+    icon: <FaBoxes />,
+    title: "Category Default Stock",
+    description: "Set default quantities for products by category",
+    path: "/admin/category-default-stock",
+    color: theme.colors.secondary,
+  },
+  {
     icon: <FaTruck />,
     title: "Truck Management",
     description: "Add, edit, and view trucks",
     path: "/admin/trucks",
     color: "#00BCD4",
+  },
+  {
+    icon: <FaBoxOpen />,
+    title: "Manage Stock",
+    description: "Stock management",
+    path: "/admin/inventory",
+    color: "#cf6824ff",
   },
   {
     icon: <FaRoute />,
@@ -68,5 +77,12 @@ export const quickActions = [
     description: "Assign routes to trucks for schedules",
     path: "/admin/truck-routes",
     color: "#673AB7",
+  },
+   {
+    icon: <FaChartLine />,
+    title: "View Reports",
+    description: "Analytics and reports",
+    path: "/admin/reports",
+    color: "#66BB6A",
   },
 ];

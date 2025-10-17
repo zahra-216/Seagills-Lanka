@@ -1,7 +1,7 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect } from 'react';
 import { useParams } from "react-router-dom";
 import "./ProductDetails.css";
-import { useCart } from "../Preorder/CartContext";
+import { useCart } from '../Preorder/CartContext';
 
 function ProductDetails() {
   const { id } = useParams();
@@ -22,13 +22,10 @@ function ProductDetails() {
         name: product.productName,
         price: product.displayPrice,
         image: product.productImage,
-        category: product.category,
+        category: product.category
       };
-      const success = addToCart(cartProduct, quantity);
-
-      if (success) {
-        alert(`Added ${quantity} ${product.productName}(s) to cart!`);
-      }
+      addToCart(cartProduct, quantity);
+      alert(`Added ${quantity} ${product.productName}(s) to cart!`);
     }
   };
 
@@ -36,30 +33,19 @@ function ProductDetails() {
 
   return (
     <div className="product-details-page-container">
+      {/* No NavBar or Footer here! */}
       <div className="product-details-container">
         <div className="product-details-image">
           <img src={product.productImage} alt={product.productName} />
         </div>
         <div className="product-details-info">
           <div className="product-details-title">{product.productName}</div>
-
           <div className="product-details-price">{product.displayPrice}</div>
-
           <div className="product-details-actions">
             <div className="qty-selector">
-              <button
-                className="qty-btn"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-              >
-                -
-              </button>
+              <button className="qty-btn" onClick={() => setQuantity(q => Math.max(1, q-1))}>-</button>
               <span className="qty-value">{quantity}</span>
-              <button
-                className="qty-btn"
-                onClick={() => setQuantity((q) => q + 1)}
-              >
-                +
-              </button>
+              <button className="qty-btn" onClick={() => setQuantity(q => q+1)}>+</button>
             </div>
             <button className="action-btn" onClick={handleAddToCart}>
               Add to cart

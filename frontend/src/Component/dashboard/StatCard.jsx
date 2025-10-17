@@ -25,7 +25,8 @@ const StatCard = ({
 
 // Styled Components
 const CardContainer = styled.div`
-  background: ${theme.colors.white};
+  background: linear-gradient(135deg, #ffffff 0%, #f8f9fa 100%);
+  border: 1px solid rgba(0, 0, 0, 0.05)
   border-radius: ${theme.borderRadius.xl};
   padding: ${theme.spacing.xl};
   display: flex;

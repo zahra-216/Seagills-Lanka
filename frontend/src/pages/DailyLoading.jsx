@@ -3,22 +3,26 @@ import React, { useState, useEffect, useCallback, useMemo } from "react";
 import styled from "styled-components";
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
-import { FaTruck, FaSave } from "react-icons/fa";
-import { dailyLoadingAPI, assignedTruckAPI, productAPI } from "../services/api";
+import { FaTruck, FaSave, FaPlus, FaTimes } from "react-icons/fa";
+import {
+  dailyLoadingAPI,
+  assignedTruckAPI,
+  productAPI,
+  categoryDefaultStockAPI,
+  preorderAPI,
+} from "../services/api";
 import Modal from "../Component/Modal";
-
-// Import Reusable Components
 import PageLayout from "../Component/Layout/PageLayout";
 import FormGroup from "../Component/form/FormGroup";
-import ProductInputSection from "../Component/form/ProductInputSection";
-import ProductsList from "../Component/form/ProductsList";
+import PreorderProductsList from "../Component/form/PreorderProductsList";
 
-const categories = ["fish", "meat", "veg & spices", "fruits"];
 const units = ["kg", "g", "nos", "pcs", "bunch"];
 
 const DailyLoading = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [preorderProducts, setPreorderProducts] = useState([]);
+  const [fixedStockItems, setFixedStockItems] = useState([]);
   const [products, setProducts] = useState([]);
   const [todayAssignment, setTodayAssignment] = useState(null);
 
@@ -32,10 +36,8 @@ const DailyLoading = () => {
   const [formData, setFormData] = useState({
     truckID: "",
     coordinatorID: "",
-    // Ensures date is today and read-only
     date: new Date().toISOString().split("T")[0],
     truckCategory: "",
-    defaultStockItems: [],
   });
 
   const [currentProduct, setCurrentProduct] = useState({
@@ -45,9 +47,7 @@ const DailyLoading = () => {
     unit: "pcs",
   });
 
-  // --- Core Functionality (Logic & State) ---
-
-  // Filter products based on assigned category
+  // Filter products by selected category
   const filteredProducts = useMemo(() => {
     if (!formData.truckCategory || products.length === 0) {
       return [];
@@ -55,12 +55,9 @@ const DailyLoading = () => {
 
     return products.filter((product) => {
       const productCategory = product.category
-        ? product.category.replace(/\s+/g, "").toLowerCase().trim()
+        ? product.category.toLowerCase().trim()
         : "";
-      const selectedCategory = formData.truckCategory
-        .replace(/\s+/g, "")
-        .toLowerCase()
-        .trim();
+      const selectedCategory = formData.truckCategory.toLowerCase().trim();
       return productCategory === selectedCategory;
     });
   }, [formData.truckCategory, products]);
@@ -71,10 +68,11 @@ const DailyLoading = () => {
       ...prev,
       productID: "",
       productName: "",
-      quantity: "", // Also reset quantity to ensure user enters a new one
+      quantity: "",
     }));
   }, [formData.truckCategory]);
 
+  // Fetch all products
   const fetchAllProducts = useCallback(async () => {
     try {
       const response = await productAPI.getAllProducts();
@@ -88,12 +86,6 @@ const DailyLoading = () => {
         setProducts(productData);
       } else {
         setProducts([]);
-        setModal({
-          isOpen: true,
-          type: "error",
-          title: "Error Loading Products",
-          message: "Invalid product data format received",
-        });
       }
     } catch (err) {
       setProducts([]);
@@ -106,8 +98,8 @@ const DailyLoading = () => {
     }
   }, []);
 
+  // Fetch today's assignment
   const fetchTodayAssignment = useCallback(async () => {
-    // ... (fetchTodayAssignment logic from previous step, ensuring setFormData)
     try {
       const userStr = localStorage.getItem("user");
       if (!userStr) {
@@ -131,7 +123,7 @@ const DailyLoading = () => {
             ...prev,
             truckID: myAssignment.truckID._id,
             coordinatorID: user.id,
-            truckCategory: myAssignment.category || "", // AUTO-POPULATE CATEGORY
+            truckCategory: myAssignment.category || "",
           }));
         } else {
           setModal({
@@ -141,13 +133,6 @@ const DailyLoading = () => {
             message: "No truck has been assigned to you for today",
           });
         }
-      } else {
-        setModal({
-          isOpen: true,
-          type: "error",
-          title: "No Assignments",
-          message: "No truck assignments found for today",
-        });
       }
     } catch (err) {
       setModal({
@@ -159,8 +144,80 @@ const DailyLoading = () => {
     }
   }, [navigate]);
 
+  // Fetch preorder products for today's truck
+  const fetchPreorderProducts = useCallback(async () => {
+    if (!formData.truckID) return;
+
+    try {
+      const today = new Date().toISOString().split("T")[0];
+      const response = await preorderAPI.getPreordersByTruck(
+        formData.truckID,
+        today
+      );
+
+      // Check for success flag - handle both empty and populated results
+      if (response.data.success) {
+        if (response.data.preorders && response.data.preorders.length > 0) {
+          const allPreorderProducts = [];
+          response.data.preorders.forEach((preorder) => {
+            if (preorder.preorderProducts) {
+              preorder.preorderProducts.forEach((product) => {
+                allPreorderProducts.push({
+                  productID: product.productID?._id || product.productID,
+                  productName:
+                    product.productID?.productName || product.productName,
+                  quantity: product.quantity,
+                  unit: product.unit,
+                });
+              });
+            }
+          });
+          setPreorderProducts(allPreorderProducts);
+        } else {
+          // Empty results - this is valid, not an error
+          setPreorderProducts([]);
+        }
+      } else {
+        setPreorderProducts([]);
+      }
+    } catch (err) {
+      // Only log non-404 errors as actual errors
+      if (err.response?.status !== 404) {
+        console.error("Error fetching preorder products:", err);
+      }
+      setPreorderProducts([]);
+    }
+  }, [formData.truckID]);
+
+  // Fetch default stock for category
+  const fetchDefaultStock = useCallback(async () => {
+    if (!formData.truckCategory) return;
+
+    try {
+      const response = await categoryDefaultStockAPI.getByCategory(
+        formData.truckCategory
+      );
+
+      if (response.data.success && response.data.data.products) {
+        setFixedStockItems(response.data.data.products);
+      } else {
+        setFixedStockItems([]);
+      }
+    } catch (err) {
+      // 404 means no default stock set yet - this is okay
+      if (err.response?.status === 404) {
+        console.log(
+          `No default stock configured for category: ${formData.truckCategory}`
+        );
+        setFixedStockItems([]);
+      } else if (err.response?.status !== 404) {
+        console.error("Error fetching default stock:", err);
+        setFixedStockItems([]);
+      }
+    }
+  }, [formData.truckCategory]);
+
   useEffect(() => {
-    // Remove body padding
     document.body.style.paddingTop = "0";
     return () => {
       document.body.style.paddingTop = "80px";
@@ -168,16 +225,17 @@ const DailyLoading = () => {
   }, []);
 
   useEffect(() => {
-    fetchTodayAssignment();
     fetchAllProducts();
-  }, [fetchTodayAssignment, fetchAllProducts]);
+    fetchTodayAssignment();
+  }, [fetchAllProducts, fetchTodayAssignment]);
 
-  // --- Handlers ---
+  useEffect(() => {
+    fetchPreorderProducts();
+  }, [fetchPreorderProducts]);
 
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
+  useEffect(() => {
+    fetchDefaultStock();
+  }, [fetchDefaultStock]);
 
   const handleProductChange = (e) => {
     const { name, value } = e.target;
@@ -194,7 +252,7 @@ const DailyLoading = () => {
     }
   };
 
-  const addProduct = () => {
+  const addFixedStockItem = () => {
     if (!currentProduct.productID || !currentProduct.quantity) {
       setModal({
         isOpen: true,
@@ -205,18 +263,29 @@ const DailyLoading = () => {
       return;
     }
 
-    setFormData((prev) => ({
+    // Check if already added to custom items
+    const customItems = fixedStockItems.filter((item) => !item._id);
+    if (
+      customItems.some((item) => item.productID === currentProduct.productID)
+    ) {
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "Already Added",
+        message: "This product is already in the stock list",
+      });
+      return;
+    }
+
+    setFixedStockItems((prev) => [
       ...prev,
-      defaultStockItems: [
-        ...prev.defaultStockItems,
-        {
-          productID: currentProduct.productID,
-          productName: currentProduct.productName,
-          quantity: parseFloat(currentProduct.quantity),
-          unit: currentProduct.unit,
-        },
-      ],
-    }));
+      {
+        productID: currentProduct.productID,
+        productName: currentProduct.productName,
+        quantity: parseFloat(currentProduct.quantity),
+        unit: currentProduct.unit,
+      },
+    ]);
 
     setCurrentProduct({
       productID: "",
@@ -226,20 +295,47 @@ const DailyLoading = () => {
     });
   };
 
-  const removeProduct = (index) => {
-    setFormData((prev) => ({
-      ...prev,
-      defaultStockItems: prev.defaultStockItems.filter((_, i) => i !== index),
-    }));
+  const updateFixedStockQuantity = (index, newQuantity, newUnit) => {
+    setFixedStockItems((prev) => {
+      const updated = [...prev];
+      updated[index].quantity = parseFloat(newQuantity);
+      updated[index].unit = newUnit;
+      return updated;
+    });
   };
+
+  const removeFixedStockItem = (index) => {
+    setFixedStockItems((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Calculate totals
+  const preorderTotal = preorderProducts.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const fixedStockTotal = fixedStockItems.reduce(
+    (sum, item) => sum + item.quantity,
+    0
+  );
+
+  const grandTotal = preorderTotal + fixedStockTotal;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    console.log("🚚 Data to be sent to backend:", {
+      truckID: formData.truckID,
+      coordinatorID: formData.coordinatorID,
+      date: formData.date,
+      truckCategory: formData.truckCategory,
+      defaultStockItems: fixedStockItems,
+    });
+
     if (
-      !formData.truckCategory ||
       !formData.truckID ||
-      !formData.coordinatorID
+      !formData.coordinatorID ||
+      !formData.truckCategory
     ) {
       setModal({
         isOpen: true,
@@ -250,16 +346,33 @@ const DailyLoading = () => {
       return;
     }
 
+    if (fixedStockItems.length === 0) {
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "No Fixed Stock",
+        message: "Please add at least one fixed stock item",
+      });
+      return;
+    }
+
     try {
       setLoading(true);
+
       const dataToSend = {
-        ...formData,
-        defaultStockItems: formData.defaultStockItems.map((item) => ({
-          productID: item.productID,
+        truckID: formData.truckID,
+        coordinatorID: formData.coordinatorID,
+        date: formData.date,
+        truckCategory: formData.truckCategory,
+        defaultStockItems: fixedStockItems.map((item) => ({
+          productID: item.productID?._id || item.productID,
           quantity: item.quantity,
           unit: item.unit,
         })),
       };
+
+      // 👇 Log final payload before request
+      console.log("📦 Final payload:", dataToSend);
 
       const response = await dailyLoadingAPI.createLoading(dataToSend);
 
@@ -287,7 +400,6 @@ const DailyLoading = () => {
     }
   };
 
-  // --- Render (Assembling Components) ---
   return (
     <PageLayout
       pageTitle="Daily Loading"
@@ -309,17 +421,14 @@ const DailyLoading = () => {
           </SectionHeader>
 
           <FormGrid>
-            {/* 1. Truck (Display Field) */}
             <FormGroup label="Truck" type="display" note="Plate Number">
               {todayAssignment?.truckID?.plateNo || "Loading..."}
             </FormGroup>
 
-            {/* 2. Coordinator (Display Field) */}
             <FormGroup label="Coordinator" type="display" note="Your Username">
               {JSON.parse(localStorage.getItem("user") || "{}").username}
             </FormGroup>
 
-            {/* 3. Date (Read-Only Input Field) */}
             <FormGroup label="Date" type="display" note="Today's Date">
               {new Date(formData.date).toLocaleDateString("en-US", {
                 year: "numeric",
@@ -328,7 +437,6 @@ const DailyLoading = () => {
               })}
             </FormGroup>
 
-            {/* 4. Category (Display Field - Read-only) */}
             <FormGroup label="Category" type="display" note="Assigned by Admin">
               {formData.truckCategory
                 ? formData.truckCategory.charAt(0).toUpperCase() +
@@ -337,29 +445,96 @@ const DailyLoading = () => {
             </FormGroup>
           </FormGrid>
 
-          {/* Divider and Product Input */}
           <SectionDivider />
 
-          {/* Reusable Product Input Section (Handles Add Products) */}
-          <ProductInputSection
-            category={formData.truckCategory}
-            currentProduct={currentProduct}
-            filteredProducts={filteredProducts}
-            units={units}
-            handleProductChange={handleProductChange}
-            addProduct={addProduct}
-          />
+          {/* Preorder Products Section */}
+          <PreorderProductsList items={preorderProducts} />
 
-          {/* Reusable Products List */}
-          {formData.defaultStockItems.length > 0 && (
+          <SectionDivider />
+
+          <SectionDivider />
+
+          {/* Fixed Stock Items Section */}
+          <SectionHeader>Fixed Stock Loading</SectionHeader>
+
+          {/* Fixed Stock Items List */}
+          {fixedStockItems.length > 0 && (
             <>
+              <SectionHeader>
+                Fixed Stock Items ({fixedStockItems.length})
+              </SectionHeader>
+              <StockItemsContainer>
+                {fixedStockItems.map((item, index) => (
+                  <StockItemRow key={index}>
+                    <ItemInfo>
+                      <ItemName>{item.productName}</ItemName>
+                      <ItemDetails>
+                        Current: {item.quantity} {item.unit}
+                      </ItemDetails>
+                    </ItemInfo>
+                    <ItemActions>
+                      <EditableQuantity>
+                        <input
+                          type="number"
+                          min="0"
+                          step="0.01"
+                          value={item.quantity}
+                          onChange={(e) =>
+                            updateFixedStockQuantity(
+                              index,
+                              e.target.value,
+                              item.unit
+                            )
+                          }
+                        />
+                        <select
+                          value={item.unit}
+                          onChange={(e) =>
+                            updateFixedStockQuantity(
+                              index,
+                              item.quantity,
+                              e.target.value
+                            )
+                          }
+                        >
+                          {units.map((unit) => (
+                            <option key={unit} value={unit}>
+                              {unit}
+                            </option>
+                          ))}
+                        </select>
+                      </EditableQuantity>
+                      <RemoveButton
+                        type="button"
+                        onClick={() => removeFixedStockItem(index)}
+                      >
+                        <FaTimes />
+                      </RemoveButton>
+                    </ItemActions>
+                  </StockItemRow>
+                ))}
+              </StockItemsContainer>
+
               <SectionDivider />
-              <ProductsList
-                items={formData.defaultStockItems}
-                removeProduct={removeProduct}
-              />
             </>
           )}
+
+          {/* Summary Section */}
+          <SummarySection>
+            <SummaryTitle>Loading Summary</SummaryTitle>
+            <SummaryRow>
+              <SummaryLabel>Preorder Products Total:</SummaryLabel>
+              <SummaryValue>{preorderTotal}</SummaryValue>
+            </SummaryRow>
+            <SummaryRow>
+              <SummaryLabel>Fixed Stock Total:</SummaryLabel>
+              <SummaryValue>{fixedStockTotal}</SummaryValue>
+            </SummaryRow>
+            <SummaryRowTotal>
+              <SummaryLabel>Grand Total:</SummaryLabel>
+              <SummaryValueTotal>{grandTotal}</SummaryValueTotal>
+            </SummaryRowTotal>
+          </SummarySection>
 
           <ButtonGroup>
             <SubmitButton type="submit" disabled={loading}>
@@ -372,7 +547,7 @@ const DailyLoading = () => {
   );
 };
 
-// Styled Components for the Main Container (remaining local styles)
+// Styled Components
 const FormCard = styled.div`
   background: ${theme.colors.white};
   border-radius: ${theme.borderRadius.xl};
@@ -391,17 +566,168 @@ const SectionHeader = styled.h3`
 `;
 
 const FormGrid = styled.div`
-  /* Updated grid to accommodate 4 items in the top section */
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
   gap: ${theme.spacing.lg};
   margin-bottom: ${theme.spacing.lg};
 `;
 
+const ProductInputGrid = styled.div`
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: ${theme.spacing.lg};
+  margin-bottom: ${theme.spacing.md};
+
+  @media (max-width: 768px) {
+    grid-template-columns: 1fr;
+  }
+`;
+
+const AddButton = styled.button`
+  background: ${theme.colors.secondary};
+  color: ${theme.colors.textPrimary};
+  border: none;
+  padding: ${theme.spacing.sm} ${theme.spacing.lg};
+  border-radius: ${theme.borderRadius.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: pointer;
+  transition: all ${theme.transitions.normal};
+  display: inline-flex;
+  align-items: center;
+  gap: ${theme.spacing.sm};
+  margin-bottom: ${theme.spacing.lg};
+
+  &:hover {
+    background: ${theme.colors.secondaryDark};
+    transform: translateY(-2px);
+  }
+`;
+
 const SectionDivider = styled.div`
   height: 1px;
   background: ${theme.colors.border};
   margin: ${theme.spacing.xl} 0;
+`;
+
+const StockItemsContainer = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: ${theme.spacing.md};
+  margin-bottom: ${theme.spacing.lg};
+`;
+
+const StockItemRow = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: ${theme.spacing.md};
+  background: ${theme.colors.background};
+  border-radius: ${theme.borderRadius.md};
+  border-left: 4px solid ${theme.colors.secondary};
+`;
+
+const ItemInfo = styled.div`
+  flex: 1;
+`;
+
+const ItemName = styled.div`
+  color: ${theme.colors.textPrimary};
+  font-weight: ${theme.typography.fontWeight.medium};
+  margin-bottom: ${theme.spacing.xs};
+`;
+
+const ItemDetails = styled.div`
+  color: ${theme.colors.textSecondary};
+  font-size: ${theme.typography.fontSize.sm};
+`;
+
+const ItemActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.md};
+`;
+
+const EditableQuantity = styled.div`
+  display: flex;
+  gap: ${theme.spacing.sm};
+  align-items: center;
+
+  input,
+  select {
+    padding: ${theme.spacing.sm} ${theme.spacing.md};
+    border: 1px solid ${theme.colors.border};
+    border-radius: ${theme.borderRadius.sm};
+    font-size: ${theme.typography.fontSize.sm};
+  }
+
+  input {
+    width: 80px;
+  }
+
+  select {
+    width: 70px;
+  }
+`;
+
+const RemoveButton = styled.button`
+  background: ${theme.colors.error};
+  color: white;
+  border: none;
+  width: 32px;
+  height: 32px;
+  border-radius: ${theme.borderRadius.md};
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all ${theme.transitions.fast};
+
+  &:hover {
+    background: #d32f2f;
+  }
+`;
+
+const SummarySection = styled.div`
+  background: linear-gradient(
+    135deg,
+    ${theme.colors.primary} 0%,
+    ${theme.colors.info} 100%
+  );
+  border-radius: ${theme.borderRadius.lg};
+  padding: ${theme.spacing.lg};
+  color: ${theme.colors.white};
+  margin-bottom: ${theme.spacing.xl};
+`;
+
+const SummaryTitle = styled.h4`
+  margin: 0 0 ${theme.spacing.md};
+  font-size: ${theme.typography.fontSize.lg};
+  font-weight: ${theme.typography.fontWeight.semibold};
+`;
+
+const SummaryRow = styled.div`
+  display: flex;
+  justify-content: space-between;
+  padding: ${theme.spacing.sm} 0;
+  font-size: ${theme.typography.fontSize.base};
+`;
+
+const SummaryRowTotal = styled(SummaryRow)`
+  border-top: 1px solid rgba(255, 255, 255, 0.3);
+  padding-top: ${theme.spacing.md};
+  margin-top: ${theme.spacing.md};
+  font-weight: ${theme.typography.fontWeight.bold};
+  font-size: ${theme.typography.fontSize.lg};
+`;
+
+const SummaryLabel = styled.span``;
+
+const SummaryValue = styled.span`
+  font-weight: ${theme.typography.fontWeight.semibold};
+`;
+
+const SummaryValueTotal = styled(SummaryValue)`
+  font-size: ${theme.typography.fontSize.xl};
 `;
 
 const ButtonGroup = styled.div`

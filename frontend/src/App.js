@@ -1,5 +1,7 @@
 // frontend/src/App.js
 import React from "react";
+import { toast } from "react-toastify";
+
 import { Routes, Route, Navigate } from "react-router-dom";
 import { ToastContainer } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
@@ -40,10 +42,19 @@ import CloseTrip from "./pages/CloseTrip";
 import Admin_Reports from "./pages/Admin_Reports";
 import DailyTruckReport from "./pages/DailyTruckReport";
 import TruckRouteSchedule from "./pages/TruckRouteSchedule";
+import CategoryDefaultStockManagement from "./pages/CategoryDefaultStockManagement";
+import TripReport from "./pages/TripReport";
+import AboutUs from "./Component/About/AboutUs";
+import PreorderReport from "./components/admin/PreorderReport";
 
 // Maps
 import DriverMap from "./components/DriverMap";
 import AdminMap from "./components/AdminMap";
+
+import Inventory from "./pages/inventory";
+import Stock from "./pages/stock";
+import Suppliers from "./pages/supplier";
+import InventoryPage from "./pages/inventorypage";
 
 // ------------------------
 // Protected Route Component
@@ -52,12 +63,15 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   const token = localStorage.getItem("token");
   const userStr = localStorage.getItem("user");
 
-  if (!token || !userStr) return <Navigate to="/login" replace />;
+  if (!token || !userStr) {
+    return <Navigate to="/login" replace />;
+  }
 
   if (allowedRoles) {
     const user = JSON.parse(userStr);
-    if (!allowedRoles.includes(user.role))
+    if (!allowedRoles.includes(user.role)) {
       return <Navigate to="/login" replace />;
+    }
   }
 
   return children;
@@ -149,6 +163,14 @@ function App() {
           }
         />
         <Route
+          path="/about"
+          element={
+            <Layout>
+              <AboutUs />
+            </Layout>
+          }
+        />
+        <Route
           path="/profile"
           element={
             <Layout>
@@ -184,6 +206,58 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route
+          path="/stock-dashboard"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Inventory />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/inventory"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Inventory />
+            </ProtectedRoute>
+          }
+        />
+        {/*-------- Inventory Management -------- */}
+
+        <Route
+          path="/admin/inventory/inventorypage"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <InventoryPage />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/inventory/supplier"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Suppliers />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/inventory/stock"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <Stock />
+            </ProtectedRoute>
+          }
+        />
+
+        <Route
+          path="/admin/category-default-stock"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <CategoryDefaultStockManagement />
+            </ProtectedRoute>
+          }
+        />
 
         <Route
           path="/admin/reports"
@@ -194,6 +268,15 @@ function App() {
           }
         />
         
+        <Route
+          path="/admin/preorder-report"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <PreorderReport />
+            </ProtectedRoute>
+          }
+        />
+
 <Route
   path="/admin/truck-routes"
   element={
@@ -229,10 +312,10 @@ function App() {
           }
         />
         <Route
-          path="/trip-report"
+          path="/trip-report/:tripSummaryId"
           element={
             <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <div>Trip Report View</div>
+              <TripReport />
             </ProtectedRoute>
           }
         />
@@ -268,14 +351,15 @@ function App() {
             </ProtectedRoute>
           }
         />
+
         <Route
-  path="/admin/trucks"
-  element={
-    <ProtectedRoute allowedRoles={["Admin"]}>
-      <TruckManagement />
-    </ProtectedRoute>
-  }
-/>
+          path="/admin/trucks"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <TruckManagement />
+            </ProtectedRoute>
+          }
+        />
 
 <Route
   path="/admin/routes"

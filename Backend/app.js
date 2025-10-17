@@ -1,5 +1,4 @@
 // Backend/app.js
-// Combined version: mine + incoming
 
 // Dependencies
 const express = require("express");
@@ -24,7 +23,7 @@ const app = express();
 app.use(
   cors({
     origin: "http://localhost:3000",
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
     credentials: true,
   })
 );
@@ -38,8 +37,33 @@ app.use(express.static(path.join(__dirname, "public")));
 // ------------------------
 // Routers
 // ------------------------
+
+// Middleware setup
+app.use(cors());
+
+// Body parser middleware
+app.use(express.json());
+
+// Middleware to parse URL-encoded data
+// Middleware to parse URL-encoded data
+app.use(express.urlencoded({ extended: true }));
+
+// *** Add the simple middleware from the 1st version ***
+app.use((req, res, next) => {
+  console.log("Middleware working...");
+  next();
+});
+
+// EJS setup
+app.set("view engine", "ejs");
+app.use(express.static(path.join(__dirname, "public")));
+
+// Routers
+
+// Routes (import routers)
 const userRoutes = require("./Route/UserRoute");
 const productRoutes = require("./Route/ProductRoute");
+
 const truckRouter = require("./Route/TruckRoute");
 const branchRouter = require("./Route/BranchRoute");
 const routeRouter = require("./Route/RouteRoute");
@@ -57,9 +81,12 @@ const tripSummaryRouter = require("./Route/TripSummaryRoute");
 const orsRoute = require("./Route/ORSRoute"); // OpenRouteService
 const reportRoutes = require("./Route/TruckReportRoute"); // Truck reports
 
+const categoryDefaultStockRoutes = require("./Route/CategoryDefaultStockRoute");
+const coordinatorSummaryRouter = require("./Route/CoordinatorSummaryRoute");
+const inventoryRoutes = require("./Route/inventory"); // Import inventory routes
 
 // Mount routers
-app.use("/api/users", userRoutes);
+
 app.use("/api/products", productRoutes);
 app.use("/api/trucks", truckRouter);
 app.use("/api/branches", branchRouter);
@@ -67,6 +94,23 @@ app.use("/api/routes", routeRouter);
 app.use("/api/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
+
+app.use("/trucks", truckRouter);
+
+// Mount routes with prefixes
+app.use("/api/users", userRoutes);
+app.use("/api/trucks", truckRouter);
+
+app.use("/branches", branchRouter);
+app.use("/routes", routeRouter);
+app.use("/truck-routes", truckRouteRouter);
+
+// *** Add the simple routes from 1st version explicitly as well ***
+app.use("/api/manage-stock", manageProductStockRoutes);
+app.use("/api/suppliers", supplierRoutes);
+
+app.use("/api/inventory", inventoryRoutes); // Use inventory routes
+
 app.use("/api/drivers", driverRouter);
 app.use("/api/daily-loadings", dailyLoadingRouter);
 app.use("/api/assigned-trucks", assignedTruckRouter);
@@ -76,6 +120,8 @@ app.use("/api/payments", paymentRouter);
 app.use("/api/incidents", incidentRouter);
 app.use("/api/trip-summaries", tripSummaryRouter);
 app.use("/api/route", orsRoute);
+app.use("/api/category-default-stock", categoryDefaultStockRoutes);
+app.use("/api/coordinator-summary", coordinatorSummaryRouter);
 app.use("/api/reports", reportRoutes);
 // ------------------------
 // Routes
@@ -129,43 +175,66 @@ const io = socketio(server, {
   cors: { origin: "http://localhost:3000", methods: ["GET", "POST"] },
 });
 
-// Track connected users
+app.use("/api/enroute-orders", enrouteOrderRouter);
+app.use("/api/payments", paymentRouter);
+
+// Serve the main page
+app.get("/", (req, res) => {
+  res.render("index");
+});
+
+// Socket.io connection handling
 let connectedUsers = 0;
 
 // ------------------------
-// Socket.io
+// Socket.io - USER TRACKING & LOCATION UPDATES
 // ------------------------
 io.on("connection", (socket) => {
   connectedUsers++;
   console.log(`✅ User connected: ${socket.id}`);
   console.log(`Total users being tracked: ${connectedUsers}`);
 
-  // Receive device location (incoming version)
+  // Receive device location and broadcast to all connected clients
   socket.on("send-location", async (data) => {
-    if (data.truckID && data.lat && data.lon) {
-      // Update truck location in DB (your version)
-      const updatedTruck = await Truck.findByIdAndUpdate(
-        data.truckID,
-        {
-          currentLocation: { type: "Point", coordinates: [data.lon, data.lat] },
-          status: "enroute",
-        },
-        { new: true }
-      );
+    console.log(`📍 Location received from ${socket.id}:`, data);
 
-      if (updatedTruck) {
-        io.emit("update-truck-location", {
-          truckID: updatedTruck._id,
-          lat: data.lat,
-          lon: data.lon,
-          status: updatedTruck.status,
-          truckNumber: updatedTruck.truckNumber,
-          plateNo: updatedTruck.plateNo,
-          colour: updatedTruck.colour,
-        });
+    // If truckID is provided, update truck in database
+    if (data.truckID && data.lat && data.lon) {
+      try {
+        const updatedTruck = await Truck.findByIdAndUpdate(
+          data.truckID,
+          {
+            currentLocation: {
+              type: "Point",
+              coordinates: [data.lon, data.lat],
+            },
+            status: "enroute",
+          },
+          { new: true }
+        );
+
+        if (updatedTruck) {
+          console.log(
+            `✅ Truck ${updatedTruck.truckNumber} location updated in DB`
+          );
+
+          // Broadcast truck location update to all clients
+          io.emit("update-truck-location", {
+            truckID: updatedTruck._id,
+            lat: data.lat,
+            lon: data.lon,
+            status: updatedTruck.status,
+            truckNumber: updatedTruck.truckNumber,
+            plateNo: updatedTruck.plateNo,
+            colour: updatedTruck.colour,
+          });
+        }
+      } catch (error) {
+        console.error("❌ Error updating truck location:", error);
       }
     }
 
+    // Broadcast general location update to all clients (for user tracking on map)
     io.emit("receive-location", { id: socket.id, ...data });
   });
 
@@ -174,6 +243,8 @@ io.on("connection", (socket) => {
     connectedUsers--;
     console.log(`❌ User disconnected: ${socket.id}`);
     console.log(`Total users being tracked: ${connectedUsers}`);
+
+    // Notify all clients that this user disconnected
     io.emit("user-disconnected", socket.id);
   });
 });
@@ -186,11 +257,11 @@ mongoose
     "mongodb+srv://seagills_lanka_admin:uEAo9r3DN1CqWCJZ@cluster0.hviaanc.mongodb.net/SeagillsLanka"
   )
   .then(() => {
-    console.log("Connected to MongoDB");
+    console.log("✅ Connected to MongoDB");
     // Update truck locations on server start
     updateTruckLocations();
     server.listen(5000, () =>
-      console.log("Server running on http://localhost:5000")
+      console.log("🚀 Server running on http://localhost:5000")
     );
   })
-  .catch((err) => console.error(err));
+  .catch((err) => console.error("❌ MongoDB connection error:", err));

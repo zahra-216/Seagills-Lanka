@@ -1,7 +1,35 @@
-// src/Component/dashboard/SummaryCard.jsx
 import React from "react";
 import styled from "styled-components";
-import theme from "../../styles/theme";
+
+const theme = {
+  colors: {
+    white: "#ffffff",
+    textPrimary: "#1a1a1a",
+    textSecondary: "#666666",
+    primary: "#14b8a6",
+    border: "#e5e7eb",
+    shadow: "rgba(0, 0, 0, 0.1)",
+  },
+  spacing: {
+    sm: "0.5rem",
+    lg: "1rem",
+    xl: "1.5rem",
+  },
+  borderRadius: {
+    xl: "12px",
+  },
+  typography: {
+    fontSize: {
+      base: "1rem",
+      "2xl": "1.5rem",
+      "4xl": "2.25rem",
+    },
+    fontWeight: {
+      semibold: "600",
+      bold: "700",
+    },
+  },
+};
 
 const SummaryCard = ({ summary }) => {
   return (
@@ -10,19 +38,14 @@ const SummaryCard = ({ summary }) => {
       <SummaryGrid>
         <SummaryItem>
           <SummaryValue>
-            {summary.completed}/{summary.total}
+            {summary.preorder?.completed || 0}/{summary.preorder?.total || 0}
           </SummaryValue>
-          <SummaryLabel>Orders Completed</SummaryLabel>
+          <SummaryLabel>Preorders Completed</SummaryLabel>
         </SummaryItem>
         <SummaryDivider />
         <SummaryItem>
-          <SummaryValue>
-            LKR{" "}
-            {summary.revenue.toLocaleString("en-US", {
-              minimumFractionDigits: 2,
-            })}
-          </SummaryValue>
-          <SummaryLabel>Total Revenue</SummaryLabel>
+          <SummaryValue>{summary.enroute?.completed || 0}</SummaryValue>
+          <SummaryLabel>En-route Orders Completed</SummaryLabel>
         </SummaryItem>
       </SummaryGrid>
     </CardContainer>

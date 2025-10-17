@@ -75,9 +75,15 @@ export const authAPI = {
 
 // Trip Summary API
 export const tripSummaryAPI = {
+  getTripSummaryById: (id) => apiClient.get(`/trip-summaries/${id}`),
+  closeTripAndGenerateSummary: (data) =>
+    apiClient.post("/trip-summaries/close", data),
   closeTrip: (data) => apiClient.post("/trip-summaries/close", data),
-  getSummaryByTruckAndDate: (truckId, date) =>
+  getTripSummaryByTruckAndDate: (truckId, date) =>
     apiClient.get(`/trip-summaries/truck/${truckId}?date=${date}`),
+  getTripSummariesByCoordinator: (coordinatorId, params) =>
+    apiClient.get(`/trip-summaries/coordinator/${coordinatorId}`, { params }),
+  downloadTripReportPDF: (id) => apiClient.get(`/trip-summaries/${id}/pdf`),
 };
 
 // Assigned Truck API
@@ -117,8 +123,6 @@ export const userAPI = {
     apiClient.get("/users/delivery-coordinators"),
   getDeliveryCoordinatorById: (id) =>
     apiClient.get(`/users/delivery-coordinators/${id}`),
-  getCoordinatorWithBranch: (id) =>
-    apiClient.get(`/users/delivery-coordinators/${id}/branch`),
   getUsersByRole: (role) => apiClient.get(`/users/role/${role}`),
   getUserById: (id) => apiClient.get(`/users/${id}`),
 };
@@ -168,6 +172,22 @@ export const preorderAPI = {
   updateDeliveryStatus: (id, data) =>
     apiClient.put(`/preorders/${id}/status`, data),
   createPreorder: (data) => apiClient.post("/preorders", data),
+};
+
+// Default Stock API
+export const categoryDefaultStockAPI = {
+  getByCategory: (category) =>
+    apiClient.get(
+      `/category-default-stock/category/${encodeURIComponent(category)}`
+    ),
+  getAll: () => apiClient.get("/category-default-stock"),
+  upsert: (data) => apiClient.post("/category-default-stock", data),
+  updateProduct: (data) =>
+    apiClient.put("/category-default-stock/product/update", data),
+  deleteProduct: (category, productID) =>
+    apiClient.delete(
+      `/category-default-stock/${encodeURIComponent(category)}/${productID}`
+    ),
 };
 
 // Truck API
@@ -248,6 +268,16 @@ export const enrouteOrderAPI = {
 // Payment API
 export const paymentAPI = {
   updatePayment: (id, data) => apiClient.patch(`/payments/${id}`, data),
+};
+
+// Coordinator Summary API
+export const coordinatorSummaryAPI = {
+  getDailySummary: (coordinatorId, date) => {
+    const dateParam = date || new Date().toISOString().split("T")[0];
+    return apiClient.get(
+      `/coordinator-summary/${coordinatorId}?date=${dateParam}`
+    );
+  },
 };
 
 // Export everything including apiClient and baseClient

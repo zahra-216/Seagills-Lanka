@@ -1,5 +1,5 @@
 // src/pages/EnRouteOrders.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import styled from "styled-components";
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
@@ -12,8 +12,17 @@ import {
   FaPhone,
   FaDollarSign,
   FaTimes,
+  FaCheck,
+  FaChevronDown,
+  FaChevronUp,
 } from "react-icons/fa";
-import { enrouteOrderAPI, productAPI } from "../services/api";
+import {
+  enrouteOrderAPI,
+  productAPI,
+  assignedTruckAPI,
+  paymentAPI,
+  truckRouteAPI,
+} from "../services/api";
 import Modal from "../Component/Modal";
 
 const EnRouteOrders = () => {
@@ -23,6 +32,13 @@ const EnRouteOrders = () => {
   const [filteredProducts, setFilteredProducts] = useState([]);
   const [orders, setOrders] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [todayAssignment, setTodayAssignment] = useState(null);
+  const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    orderId: null,
+  });
+  const [runNotStartedModal, setRunNotStartedModal] = useState(false);
 
   const [formData, setFormData] = useState({
     customerLocation: "",
@@ -48,7 +64,6 @@ const EnRouteOrders = () => {
 
   const units = ["kg", "g", "nos", "pcs", "bunch"];
   const paymentMethods = ["cash", "card"];
-  const categories = ["fish", "meat", "veg & spices", "fruits"];
 
   // Remove body padding
   useEffect(() => {
@@ -59,7 +74,41 @@ const EnRouteOrders = () => {
   }, []);
 
   useEffect(() => {
+    checkIfRunStarted();
+  }, []);
+
+  const checkIfRunStarted = async () => {
+    try {
+      const userStr = localStorage.getItem("user");
+      if (!userStr) {
+        navigate("/login");
+        return;
+      }
+
+      const user = JSON.parse(userStr);
+      const today = new Date().toISOString().split("T")[0];
+
+      const response = await assignedTruckAPI.getCoordinatorDailySchedule(
+        user.id,
+        today
+      );
+
+      if (response.data.success && response.data.schedule) {
+        const schedule = response.data.schedule;
+
+        // Check if trip has been started
+        if (!schedule.tripStartedAt) {
+          setRunNotStartedModal(true);
+        }
+      }
+    } catch (err) {
+      console.error("Error checking run status:", err);
+    }
+  };
+
+  useEffect(() => {
     fetchData();
+    fetchTodayAssignment();
   }, []);
 
   const fetchData = async () => {
@@ -84,15 +133,62 @@ const EnRouteOrders = () => {
     }
   };
 
+  const fetchTodayAssignment = useCallback(async () => {
+    try {
+      const userStr = localStorage.getItem("user");
+      if (!userStr) {
+        navigate("/login");
+        return;
+      }
+
+      const user = JSON.parse(userStr);
+      const today = new Date().toISOString().split("T")[0];
+
+      const response = await assignedTruckAPI.getAssignmentsByDate(today);
+
+      if (response.data.success && response.data.assignments.length > 0) {
+        const myAssignment = response.data.assignments.find(
+          (a) => a.deliveryCoordinatorID._id === user.id
+        );
+
+        if (myAssignment) {
+          setTodayAssignment(myAssignment);
+          setFormData((prev) => ({
+            ...prev,
+            truckCategory: myAssignment.category || "",
+          }));
+        } else {
+          setModal({
+            isOpen: true,
+            type: "error",
+            title: "No Assignment Found",
+            message: "No truck has been assigned to you for today",
+          });
+        }
+      }
+    } catch (err) {
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "Failed to Load Assignment",
+        message: err.response?.data?.message || err.message,
+      });
+    }
+  }, [navigate]);
+
   // Filter products when category changes
   useEffect(() => {
     if (formData.truckCategory) {
-      const filtered = products.filter(
-        (product) =>
-          product.category &&
-          product.category.toLowerCase().trim() ===
-            formData.truckCategory.toLowerCase().trim()
-      );
+      const filtered = products.filter((product) => {
+        const productCategory = product.category
+          ? product.category.replace(/\s+/g, "").toLowerCase().trim()
+          : "";
+        const selectedCategory = formData.truckCategory
+          .replace(/\s+/g, "")
+          .toLowerCase()
+          .trim();
+        return productCategory === selectedCategory;
+      });
       setFilteredProducts(filtered);
     } else {
       setFilteredProducts(products);
@@ -116,9 +212,14 @@ const EnRouteOrders = () => {
   };
 
   const handleInputChange = (e) => {
+    const { name, value } = e.target;
+
+    // Prevent category from being changed by user input
+    if (name === "truckCategory") return;
+
     setFormData({
       ...formData,
-      [e.target.name]: e.target.value,
+      [name]: value,
     });
   };
 
@@ -277,6 +378,53 @@ const EnRouteOrders = () => {
     setShowForm(false);
   };
 
+  const handleMarkDelivered = (orderId) => {
+    setConfirmDialog({
+      isOpen: true,
+      orderId: orderId,
+    });
+  };
+
+  const confirmMarkDelivered = async () => {
+    try {
+      const userStr = localStorage.getItem("user");
+      const user = JSON.parse(userStr);
+
+      console.log("📋 Sending payment update with:");
+      console.log("   Order ID:", confirmDialog.orderId);
+      console.log("   Payment Status:", "delivered");
+      console.log("   Coordinator ID:", user.id);
+
+      await paymentAPI.updatePayment(confirmDialog.orderId, {
+        paymentStatus: "Completed",
+        coordinatorID: user.id,
+      });
+
+      setModal({
+        isOpen: true,
+        type: "success",
+        title: "Order Delivered",
+        message: "Order marked as delivered successfully!",
+      });
+
+      setConfirmDialog({ isOpen: false, orderId: null });
+      fetchOrders();
+    } catch (err) {
+      console.error("❌ Full error response:", err.response?.data);
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "Error",
+        message:
+          err.response?.data?.message || "Failed to mark order as delivered",
+      });
+    }
+  };
+
+  const toggleProductsExpand = (orderId) => {
+    setExpandedOrderId(expandedOrderId === orderId ? null : orderId);
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case "delivered":
@@ -293,12 +441,47 @@ const EnRouteOrders = () => {
   return (
     <PageContainer>
       <Modal
+        isOpen={runNotStartedModal}
+        onClose={() => {
+          setRunNotStartedModal(false);
+          navigate("/coordinator-dashboard");
+        }}
+        type="warning"
+        title="Run Not Started"
+        message="Please ensure the 'Start Daily Run' button was clicked on the dashboard before accessing en-route orders."
+      />
+
+      <Modal
         isOpen={modal.isOpen}
         onClose={() => setModal({ ...modal, isOpen: false })}
         type={modal.type}
         title={modal.title}
         message={modal.message}
       />
+
+      {/* Confirmation Dialog */}
+      {confirmDialog.isOpen && (
+        <ConfirmationDialogOverlay>
+          <ConfirmationDialogContent>
+            <DialogTitle>Confirm Delivery</DialogTitle>
+            <DialogMessage>
+              Are you sure you want to mark this order as delivered?
+            </DialogMessage>
+            <DialogButtonGroup>
+              <DialogConfirmButton onClick={confirmMarkDelivered}>
+                <FaCheck /> Yes, Mark Delivered
+              </DialogConfirmButton>
+              <DialogCancelButton
+                onClick={() =>
+                  setConfirmDialog({ isOpen: false, orderId: null })
+                }
+              >
+                Cancel
+              </DialogCancelButton>
+            </DialogButtonGroup>
+          </ConfirmationDialogContent>
+        </ConfirmationDialogOverlay>
+      )}
 
       <Header>
         <LogoSection onClick={() => navigate("/coordinator-dashboard")}>
@@ -352,19 +535,12 @@ const EnRouteOrders = () => {
                 <SectionTitle>Order Information</SectionTitle>
                 <FormGroup>
                   <Label>Truck Category *</Label>
-                  <Select
-                    name="truckCategory"
-                    value={formData.truckCategory}
-                    onChange={handleInputChange}
-                    required
-                  >
-                    <option value="">Select category...</option>
-                    {categories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
-                      </option>
-                    ))}
-                  </Select>
+                  <ReadOnlySelect>
+                    {formData.truckCategory
+                      ? formData.truckCategory.charAt(0).toUpperCase() +
+                        formData.truckCategory.slice(1)
+                      : "Loading..."}
+                  </ReadOnlySelect>
                 </FormGroup>
               </FormSection>
               <Divider />
@@ -552,6 +728,49 @@ const EnRouteOrders = () => {
                     {order.products?.length || 0} items
                   </ProductCount>
                   <PaymentBadge>{order.paymentMethod}</PaymentBadge>
+
+                  <ProductsToggle
+                    onClick={() => toggleProductsExpand(order._id)}
+                  >
+                    {expandedOrderId === order._id ? (
+                      <>
+                        <FaChevronUp /> Hide Products
+                      </>
+                    ) : (
+                      <>
+                        <FaChevronDown /> Show Products
+                      </>
+                    )}
+                  </ProductsToggle>
+
+                  {expandedOrderId === order._id && (
+                    <ProductsExpandedList>
+                      {order.products?.map((product, idx) => (
+                        <ExpandedProductItem key={idx}>
+                          <ExpandedProductName>
+                            {product.productID?.productName || "Product"}
+                          </ExpandedProductName>
+                          <ExpandedProductQty>
+                            {product.quantity} {product.unit}
+                          </ExpandedProductQty>
+                        </ExpandedProductItem>
+                      ))}
+                    </ProductsExpandedList>
+                  )}
+
+                  <DeliveredButton
+                    disabled={order.status === "Completed"}
+                    $delivered={order.status === "Completed"}
+                    onClick={() =>
+                      order.status !== "Completed" &&
+                      handleMarkDelivered(order._id)
+                    }
+                  >
+                    <FaCheck />
+                    {order.status === "Completed"
+                      ? "Delivered"
+                      : "Mark Delivered"}
+                  </DeliveredButton>
                 </OrderCard>
               ))}
             </OrdersGrid>
@@ -1076,6 +1295,7 @@ const ProductCount = styled.div`
 const PaymentBadge = styled.div`
   display: inline-block;
   margin-top: ${theme.spacing.sm};
+  margin-bottom: ${theme.spacing.lg};
   padding: ${theme.spacing.xs} ${theme.spacing.sm};
   background: ${theme.colors.secondary};
   color: ${theme.colors.textPrimary};
@@ -1083,6 +1303,184 @@ const PaymentBadge = styled.div`
   font-size: ${theme.typography.fontSize.xs};
   font-weight: ${theme.typography.fontWeight.semibold};
   text-transform: uppercase;
+`;
+
+const ReadOnlySelect = styled.div`
+  padding: ${theme.spacing.md};
+  border: 1px solid ${theme.colors.border};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.base};
+  background: ${theme.colors.background};
+  color: ${theme.colors.textSecondary};
+  display: flex;
+  align-items: center;
+  font-weight: ${theme.typography.fontWeight.medium};
+`;
+
+const ProductsToggle = styled.button`
+  background: ${theme.colors.white};
+  color: ${theme.colors.textPrimary};
+  border: 1px solid ${theme.colors.border};
+  padding: ${theme.spacing.sm} ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.sm};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${theme.spacing.xs};
+  margin-top: ${theme.spacing.md};
+  margin-bottom: ${theme.spacing.md};
+  width: 100%;
+  transition: all ${theme.transitions.normal};
+
+  &:hover {
+    background: ${theme.colors.background};
+  }
+`;
+
+const ProductsExpandedList = styled.div`
+  background: ${theme.colors.background};
+  border-radius: ${theme.borderRadius.md};
+  padding: ${theme.spacing.md};
+  margin-bottom: ${theme.spacing.md};
+  border-left: 3px solid ${theme.colors.secondary};
+`;
+
+const ExpandedProductItem = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: ${theme.spacing.sm};
+  background: ${theme.colors.white};
+  border-radius: ${theme.borderRadius.md};
+  margin-bottom: ${theme.spacing.xs};
+  font-size: ${theme.typography.fontSize.sm};
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+`;
+
+const ExpandedProductName = styled.div`
+  color: ${theme.colors.textPrimary};
+  font-weight: ${theme.typography.fontWeight.medium};
+  flex: 1;
+`;
+
+const ExpandedProductQty = styled.div`
+  color: ${theme.colors.textSecondary};
+  font-size: ${theme.typography.fontSize.xs};
+  background: ${theme.colors.background};
+  padding: ${theme.spacing.xs} ${theme.spacing.sm};
+  border-radius: ${theme.borderRadius.md};
+`;
+
+const DeliveredButton = styled.button`
+  width: 100%;
+  background: ${(props) => (props.$delivered ? "#E0E0E0" : "#4CAF50")};
+  color: ${(props) => (props.$delivered ? "#757575" : "white")};
+  border: none;
+  padding: ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: ${(props) => (props.$delivered ? "not-allowed" : "pointer")};
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${theme.spacing.sm};
+  transition: all ${theme.transitions.normal};
+  margin-top: ${theme.spacing.md};
+
+  &:hover:not(:disabled) {
+    background: #45a049;
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px ${theme.colors.shadow};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+`;
+
+const ConfirmationDialogOverlay = styled.div`
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+`;
+
+const ConfirmationDialogContent = styled.div`
+  background: ${theme.colors.white};
+  border-radius: ${theme.borderRadius.xl};
+  padding: ${theme.spacing.xl};
+  box-shadow: 0 4px 16px ${theme.colors.shadowMedium};
+  max-width: 400px;
+  width: 90%;
+`;
+
+const DialogTitle = styled.h3`
+  color: ${theme.colors.textPrimary};
+  font-size: ${theme.typography.fontSize.lg};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  margin: 0 0 ${theme.spacing.md} 0;
+`;
+
+const DialogMessage = styled.p`
+  color: ${theme.colors.textSecondary};
+  font-size: ${theme.typography.fontSize.base};
+  margin: 0 0 ${theme.spacing.lg} 0;
+  line-height: 1.5;
+`;
+
+const DialogButtonGroup = styled.div`
+  display: flex;
+  gap: ${theme.spacing.md};
+`;
+
+const DialogConfirmButton = styled.button`
+  flex: 1;
+  background: #4caf50;
+  color: white;
+  border: none;
+  padding: ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${theme.spacing.sm};
+  transition: all ${theme.transitions.normal};
+
+  &:hover {
+    background: #45a049;
+    transform: translateY(-2px);
+  }
+`;
+
+const DialogCancelButton = styled.button`
+  flex: 1;
+  background: ${theme.colors.background};
+  color: ${theme.colors.textPrimary};
+  border: 1px solid ${theme.colors.border};
+  padding: ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: pointer;
+  transition: all ${theme.transitions.normal};
+
+  &:hover {
+    background: ${theme.colors.textSecondary};
+    color: white;
+  }
 `;
 
 export default EnRouteOrders;

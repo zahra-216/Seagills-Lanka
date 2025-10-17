@@ -1,168 +1,38 @@
 const mongoose = require("mongoose");
 const AssignedTruck = require("../Model/AssignedTruckModel");
 const Truck = require("../Model/TruckModel");
-const Branch = require("../Model/BranchModel");
 const {
   User,
   TruckDriver,
   DeliveryCoordinator,
 } = require("../Model/UserModel");
 
-// Assign a truck to a driver with category
+// ----------------------
+// Assign a truck to a driver
+// ----------------------
 const assignTruck = async (req, res) => {
   try {
-    const { truckID, driverID, deliveryCoordinatorID, date, category } =
-      req.body;
+    const { truckID, driverID, deliveryCoordinatorID, date } = req.body;
 
-    // Validate required fields
-    if (!category) {
-      return res.status(400).json({ message: "Category is required" });
-    }
-
-    // Validate truck exists
     const truck = await Truck.findById(truckID);
     if (!truck) return res.status(404).json({ message: "Truck not found" });
 
-    // Validate driver exists
     const driver = await User.findById(driverID);
     if (!driver) return res.status(404).json({ message: "Driver not found" });
 
-    // Validate coordinator and get branchID from coordinator
-    let branchID;
-    if (deliveryCoordinatorID) {
-      const coordinator = await DeliveryCoordinator.findById(
-        deliveryCoordinatorID
-      );
-      if (!coordinator) {
-        return res
-          .status(404)
-          .json({ message: "Delivery coordinator not found" });
-      }
-      branchID = coordinator.branchID; // Get branch from coordinator
-    } else {
-      return res
-        .status(400)
-        .json({ message: "Delivery coordinator is required" });
-    }
-
-    // Create assignment
     const assignment = new AssignedTruck({
       truckID,
       driverID,
       deliveryCoordinatorID,
       date,
-      category,
-      branchID, // Auto-populated from coordinator
     });
     await assignment.save();
 
-    // Update truck status
     truck.status = "assigned";
     await truck.save();
 
-    // Update driver's assigned truck
     driver.assignedTruck = truckID;
     await driver.save();
-
-    try {
-      const assignmentDate = new Date(date);
-      const startOfDay = new Date(assignmentDate);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(assignmentDate);
-      endOfDay.setHours(23, 59, 59, 999);
-
-      const TruckRoute = require("../Model/TruckRouteModel");
-      const { Preorder } = require("../Model/PreorderModel");
-      const Route = require("../Model/RouteModel");
-      const checkRouteMatch = require("../Utils/checkRouteMatch");
-
-      console.log(`🔍 Checking for existing preorders to auto-assign...`);
-
-      // Check if this truck has a schedule/route for this date
-      const truckRoute = await TruckRoute.findOne({
-        truckID: truckID,
-        date: { $gte: startOfDay, $lte: endOfDay },
-      }).populate("routeID");
-
-      if (!truckRoute || !truckRoute.routeID) {
-        console.log(
-          `⚠️ No route scheduled yet for this truck. Auto-assignment will happen when schedule is set.`
-        );
-      } else {
-        console.log(
-          `✓ Found route: ${truckRoute.routeID.start.name} → ${truckRoute.routeID.end.name}`
-        );
-
-        // Normalize category for comparison
-        const normalizedCategory = category.replace(/\s+/g, "").toLowerCase();
-
-        // Find all preorders for this branch and date
-        const allPreorders = await Preorder.find({
-          branchID: branchID,
-          deliveryDate: { $gte: startOfDay, $lte: endOfDay },
-          orderStatus: { $in: ["pending", "assigned"] },
-        });
-
-        // Filter manually to handle space variations
-        const preorders = allPreorders.filter((preorder) => {
-          // Check if preorder has this category (normalized)
-          const hasCategory = preorder.categories.some((cat) => {
-            const normalizedPreorderCat = cat.replace(/\s+/g, "").toLowerCase();
-            return normalizedPreorderCat === normalizedCategory;
-          });
-
-          // Check if not already assigned for this category (normalized)
-          const notAssigned = !preorder.assignedTrucks.some((truck) => {
-            const normalizedTruckCat = truck.category
-              .replace(/\s+/g, "")
-              .toLowerCase();
-            return normalizedTruckCat === normalizedCategory;
-          });
-
-          return hasCategory && notAssigned;
-        });
-
-        console.log(
-          `📦 Found ${preorders.length} preorders to check for route matching`
-        );
-
-        let assignedCount = 0;
-
-        // Check each preorder's address against the route
-        for (const preorder of preorders) {
-          const isMatch = await checkRouteMatch(
-            preorder.address,
-            truckRoute.routeID
-          );
-
-          if (isMatch) {
-            await Preorder.findByIdAndUpdate(preorder._id, {
-              $push: {
-                assignedTrucks: {
-                  category: category,
-                  truckID: truckID,
-                  coordinatorID: deliveryCoordinatorID,
-                  assignedAt: new Date(),
-                },
-              },
-              $set: {
-                orderStatus: "assigned",
-                lastUpdated: new Date(),
-              },
-            });
-            assignedCount++;
-            console.log(
-              `✅ Auto-assigned preorder ${preorder._id} to truck ${truckID}`
-            );
-          }
-        }
-
-        console.log(`🎯 Total auto-assigned: ${assignedCount} preorders`);
-      }
-    } catch (autoAssignError) {
-      console.error("❌ Auto-assignment error:", autoAssignError.message);
-      // Don't fail the truck assignment if auto-assignment fails
-    }
 
     // Populate before returning
     const populatedAssignment = await AssignedTruck.findById(assignment._id)
@@ -171,12 +41,11 @@ const assignTruck = async (req, res) => {
         "driverID",
         "firstName lastName email telephone licenseNumber assignedTruck"
       )
-      .populate("deliveryCoordinatorID", "firstName lastName email username")
-      .populate("branchID", "branchName branchAddress location");
+      .populate("deliveryCoordinatorID");
 
     res.status(201).json({
       success: true,
-      message: "Truck assigned successfully with category",
+      message: "Truck assigned successfully",
       assignment: populatedAssignment,
     });
   } catch (error) {
@@ -184,7 +53,9 @@ const assignTruck = async (req, res) => {
   }
 };
 
+// ----------------------
 // Delete assignment
+// ----------------------
 const deleteAssignment = async (req, res) => {
   try {
     const { id } = req.params;
@@ -284,7 +155,9 @@ const getCoordinatorDailySchedule = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get assigned truck for driver (today)
+// ----------------------
 const getDriverTruck = async (req, res) => {
   try {
     const driverID = req.params.driverID;
@@ -302,8 +175,7 @@ const getDriverTruck = async (req, res) => {
         "driverID",
         "firstName lastName email telephone licenseNumber assignedTruck"
       )
-      .populate("deliveryCoordinatorID")
-      .populate("branchID", "branchName branchAddress location");
+      .populate("deliveryCoordinatorID");
 
     if (!assignment || !assignment.driverID) {
       return res
@@ -321,7 +193,9 @@ const getDriverTruck = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get all trucks
+// ----------------------
 const getAllTrucks = async (req, res) => {
   try {
     const trucks = await Truck.find();
@@ -331,7 +205,9 @@ const getAllTrucks = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get all assignments
+// ----------------------
 const getAllAssignments = async (req, res) => {
   try {
     const assignments = await AssignedTruck.find()
@@ -340,8 +216,7 @@ const getAllAssignments = async (req, res) => {
         "driverID",
         "firstName lastName email telephone licenseNumber assignedTruck"
       )
-      .populate("deliveryCoordinatorID")
-      .populate("branchID", "branchName branchAddress location");
+      .populate("deliveryCoordinatorID");
 
     res.status(200).json({ success: true, assignments });
   } catch (error) {
@@ -349,7 +224,9 @@ const getAllAssignments = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get assignments by coordinator
+// ----------------------
 const getAssignmentsByCoordinator = async (req, res) => {
   try {
     const { coordinatorId } = req.params;
@@ -361,8 +238,7 @@ const getAssignmentsByCoordinator = async (req, res) => {
         "driverID",
         "firstName lastName email telephone licenseNumber assignedTruck"
       )
-      .populate("deliveryCoordinatorID")
-      .populate("branchID", "branchName branchAddress location");
+      .populate("deliveryCoordinatorID");
 
     res.status(200).json({ success: true, assignments });
   } catch (error) {
@@ -370,7 +246,9 @@ const getAssignmentsByCoordinator = async (req, res) => {
   }
 };
 
+// ----------------------
 // Get assignments by date
+// ----------------------
 const getAssignmentsByDate = async (req, res) => {
   try {
     const { date } = req.params;
@@ -386,8 +264,7 @@ const getAssignmentsByDate = async (req, res) => {
         "driverID",
         "firstName lastName email telephone licenseNumber assignedTruck"
       )
-      .populate("deliveryCoordinatorID")
-      .populate("branchID", "branchName branchAddress location");
+      .populate("deliveryCoordinatorID");
 
     res.status(200).json({ success: true, assignments });
   } catch (error) {
@@ -395,7 +272,9 @@ const getAssignmentsByDate = async (req, res) => {
   }
 };
 
+// ----------------------
 // Update assignment
+// ----------------------
 const updateAssignment = async (req, res) => {
   try {
     const { id } = req.params;
@@ -429,7 +308,9 @@ const updateAssignment = async (req, res) => {
   }
 };
 
+// ----------------------
 // Export all functions
+// ----------------------
 module.exports = {
   assignTruck,
   getDriverTruck,

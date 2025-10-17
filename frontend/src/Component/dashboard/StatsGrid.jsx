@@ -3,16 +3,30 @@ import React from "react";
 import styled from "styled-components";
 import theme from "../../styles/theme";
 import StatCard from "./StatCard";
-import { FaBox, FaTruck, FaUsers, FaDollarSign } from "react-icons/fa";
+import {
+  FaBox,
+  FaTruckLoading,
+  FaTruck,
+  FaUsers,
+  FaUserTie,
+} from "react-icons/fa";
 
 const StatsGrid = ({ data }) => {
   const statCardsData = [
     {
       icon: <FaBox />,
-      label: "Total Orders",
-      value: data.totalOrders,
+      label: "Pre-Orders",
+      value: data.preOrders,
       change: `${data.ordersChange} vs last month`,
-      changePositive: data.ordersChange.includes("+"),
+      changePositive: data.ordersChange?.includes("+"),
+      iconColor: "#5C9FFF",
+    },
+    {
+      icon: <FaTruckLoading />,
+      label: "Enroute Orders",
+      value: data.enrouteOrders,
+      change: `${data.ordersChange} vs last month`,
+      changePositive: data.ordersChange?.includes("+"),
       iconColor: "#5C9FFF",
     },
     {
@@ -20,7 +34,7 @@ const StatsGrid = ({ data }) => {
       label: "Total Trucks",
       value: data.totalTrucks,
       change: `${data.trucksChange} no change`,
-      changePositive: data.trucksChange.includes("+"),
+      changePositive: data.trucksChange?.includes("+"),
       iconColor: "#A0AEC0",
     },
     {
@@ -28,17 +42,15 @@ const StatsGrid = ({ data }) => {
       label: "Coordinators",
       value: data.coordinators,
       change: `${data.coordinatorsChange} new this month`,
-      changePositive: data.coordinatorsChange.includes("+"),
+      changePositive: data.coordinatorsChange?.includes("+"),
       iconColor: theme.colors.secondary,
     },
     {
-      icon: <FaDollarSign />,
-      label: "Total Revenue",
-      value: `LKR ${data.totalRevenue.toLocaleString("en-US", {
-        minimumFractionDigits: 2,
-      })}`,
+      icon: <FaUserTie />,
+      label: "Drivers",
+      value: data.drivers,
       change: `${data.revenueChange} vs last month`,
-      changePositive: data.revenueChange.includes("+"),
+      changePositive: data.revenueChange?.includes("+"),
       iconColor: "#FFB74D",
     },
   ];
