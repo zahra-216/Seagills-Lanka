@@ -15,6 +15,7 @@ import {
   FaPhone,
 } from "react-icons/fa";
 import Modal from "../Component/Modal";
+import VerifyOrderCard from "../Component/orders/VerifyOrderCard";
 
 const VerifyOrders = () => {
   const navigate = useNavigate();
@@ -25,6 +26,7 @@ const VerifyOrders = () => {
   const [todayAssignment, setTodayAssignment] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [isVerificationCompleted, setIsVerificationCompleted] = useState(false);
+  const [verifiedOrders, setVerifiedOrders] = useState([]);
 
   const [modal, setModal] = useState({
     isOpen: false,
@@ -98,8 +100,7 @@ const VerifyOrders = () => {
 
   const fetchPreorders = async (truckId, date) => {
     try {
-      setLoading(true);
-      // Using fetch since we need to add this to api.js
+      setLoading(true); // Using fetch since we need to add this to api.js
       const token = localStorage.getItem("token");
       const response = await fetch(
         `${
@@ -113,18 +114,26 @@ const VerifyOrders = () => {
         }
       );
 
-      if (response.data) {
+      // ✨ REQUIRED CHANGE 1: Check for response success
+      if (!response.ok) {
+        // Attempt to parse JSON error body if available, otherwise use status text
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(
+          errorData.message || response.statusText || "Failed to fetch orders"
+        );
+      }
+
+      // ✨ REQUIRED CHANGE 2: Parse the response body into a JavaScript object
+      const data = await response.json();
+
+      if (data) {
         // Map preorderProducts to products to match component expectations
-        const normalizedPreorders = (response.data.preorders || []).map(
-          (preorder) => ({
-            ...preorder,
-            products: (
-              preorder.preorderProducts ||
-              preorder.products ||
-              []
-            ).map((product) => ({
-              ...product,
-              // Ensure productID object structure for compatibility
+        // ✨ REQUIRED CHANGE 3: Use 'data' instead of 'response.data'
+        const normalizedPreorders = (data.preorders || []).map((preorder) => ({
+          ...preorder,
+          products: (preorder.preorderProducts || preorder.products || []).map(
+            (product) => ({
+              ...product, // Ensure productID object structure for compatibility
               productID: {
                 _id: product.productID,
                 productName: product.productName,
@@ -132,15 +141,15 @@ const VerifyOrders = () => {
               },
               quantity: product.quantity,
               unit: product.unit,
-            })),
-          })
-        );
+            })
+          ),
+        }));
         setPreorders(normalizedPreorders);
       } else {
         setModal({
           isOpen: true,
           type: "error",
-          title: "Error Loading Orders",
+          title: "Error Loading Orders", // 'data' is now defined and can be used here
           message: data.message || "Failed to load preorders",
         });
       }
@@ -149,8 +158,8 @@ const VerifyOrders = () => {
       setModal({
         isOpen: true,
         type: "error",
-        title: "Error",
-        message: "Failed to load preorders for this truck",
+        title: "Error", // Pass the error message from the thrown error
+        message: err.message || "Failed to load preorders for this truck",
       });
     } finally {
       setLoading(false);
@@ -521,6 +530,16 @@ const PageHeader = styled.div`
     flex-direction: column;
     align-items: flex-start;
     gap: ${theme.spacing.md};
+  }
+`;
+
+const HeaderRight = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.lg};
+
+  @media (max-width: 768px) {
+    margin-top: ${theme.spacing.md};
   }
 `;
 
