@@ -173,7 +173,7 @@ const CustomerRequestForm = () => {
                   name="productID"
                   value={productForm.productID}
                   onChange={handleProductChange}
-                  placeholder="Product ID"
+                  placeholder="Product Name"
                 />
                 <input
                   type="number"
