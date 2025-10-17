@@ -1,6 +1,6 @@
 // models/Inventory.js
 const mongoose = require('mongoose');
-
+//
 const inventorySchema = new mongoose.Schema({
   productName: {
     type: String,
