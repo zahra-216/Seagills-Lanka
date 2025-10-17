@@ -107,3 +107,20 @@ body {
   background: rgb(79, 152, 230);
   color: #FFFFFF;
 }
+
+.navbar-enroute-btn {
+  border: 1px solid #4799F1;
+  background: #FFFFFF;
+  border-radius: 8px;
+  padding: 5px 18px;
+  color: #3793F5;
+  font-weight: 500;
+  font-weight: bold;
+  text-decoration: none;
+  transition: background-color 250ms ease-in-out, color 250ms ease-in-out;
+}
+
+.navbar-enroute-btn:hover {
+    background: rgb(79, 152, 230);
+  color: #FFFFFF;
+}

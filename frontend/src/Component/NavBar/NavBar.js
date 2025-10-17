@@ -1,5 +1,5 @@
 import React from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import './NavBar.css';
 import logo from './Seagills Lanka Logo.png'; 
 import cartImg from "./cart.png";
@@ -8,7 +8,12 @@ import { useCart } from "../Preorder/CartContext";
 
 function NavBar() {
   const { getCartUniqueItemsCount } = useCart();
+  const navigate = useNavigate();
   const cartCount = getCartUniqueItemsCount();
+
+    const handleEnrouteOrder = () => {
+    navigate('/customer/request');
+  };
 
   return (
     <nav className="navbar">
@@ -33,6 +38,13 @@ function NavBar() {
           <span className="navbar-cart-count">{cartCount}</span>
           </span>
         </Link>
+
+         <button 
+          onClick={handleEnrouteOrder}
+          className="navbar-btn navbar-enroute-btn"
+        >
+          Enroute Order
+        </button>
 
         <Link to="/login" className="navbar-btn">Login</Link>
         <Link to="/register" className="navbar-btn">Register</Link>
