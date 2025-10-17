@@ -285,6 +285,14 @@ function App() {
     </ProtectedRoute>
   }
 />
+<Route
+  path="/customer/request"
+  element={
+    <Layout>
+      <CustomerRequestForm />
+    </Layout>
+  }
+/>
 
 <Route
   path="/admin-map"
