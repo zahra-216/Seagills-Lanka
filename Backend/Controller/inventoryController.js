@@ -1,7 +1,7 @@
 // controllers/inventoryController.js
 const Inventory = require('../Model/Inventory');
 
-
+//
 // Generate SKU automatically
 const generateSKU = async (req, res) => {
   try {
