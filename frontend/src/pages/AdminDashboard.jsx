@@ -12,8 +12,6 @@ import LoadingState from "../Component/common/LoadingState";
 import StatsGrid from "../Component/dashboard/StatsGrid";
 import ActionsSection from "../Component/dashboard/ActionsSection";
 
-import theme from "../styles/theme";
-import { useNavigate } from "react-router-dom";
 import {
   FaTruck,
   FaBox,
@@ -25,8 +23,6 @@ import {
   FaUsersCog,
   FaBoxOpen,
 } from "react-icons/fa";
-import Modal from "../Component/Modal";
-import { truckAPI, userAPI } from "../services/api";
 
 
 const AdminDashboard = () => {
@@ -39,11 +35,6 @@ const AdminDashboard = () => {
   const [dashboardData, setDashboardData] = useState({
     totalOrders: 1200, // Placeholder
     ordersChange: "+15%", // Placeholder
-
-  const [dashboardData, setDashboardData] = useState({
-    totalOrders: 0,
-    ordersChange: "+0%",
-
     totalTrucks: 0,
     trucksChange: "+0%",
     coordinators: 0,
@@ -51,9 +42,6 @@ const AdminDashboard = () => {
 
     totalRevenue: 540000, // Placeholder
     revenueChange: "-5%", // Placeholder
-
-    totalRevenue: 0,
-    revenueChange: "+0%",
 
   });
 
@@ -77,19 +65,6 @@ const AdminDashboard = () => {
       const truckCount = trucksRes.data.length;
       // Assuming coordinatorsRes.data is { count: N, coordinators: [...] }
       const coordinatorCount = coordinatorsRes.data.count || 0;
-
-  const fetchDashboardData = async () => {
-    setLoading(true);
-    try {
-      // 1. Fetch data concurrently
-      const [trucksRes, coordinatorsRes] = await Promise.all([
-        truckAPI.getAllTrucks(), // Calls GET /api/trucks
-        userAPI.getAllDeliveryCoordinators(), // Calls GET /api/users/delivery-coordinators
-      ]);
-
-      // 2. Extract Counts from Backend Responses
-      const truckCount = trucksRes.data.length; // Backend: getAllDeliveryCoordinators returns an object with a count field: { count: N, coordinators: [...] }
-      const coordinatorCount = coordinatorsRes.data.count; // 3. Update the state
 
 
       setDashboardData((prevData) => ({
@@ -141,7 +116,7 @@ const AdminDashboard = () => {
 
   // Utility for time formatting
 
-  const quickActions = [
+  const quickActionsLocal = [
     {
       icon: <FaTruck />,
       title: "Assign Truck",
@@ -199,24 +174,6 @@ const AdminDashboard = () => {
 
   // Main Render
 
-  const handleSignOut = () => {
-    localStorage.removeItem("token");
-    localStorage.removeItem("user");
-    navigate("/login");
-  };
-
-  if (loading) {
-    return (
-      <PageContainer>
-        <LoadingContainer>
-          <LoadingSpinner />
-          <LoadingText>Loading dashboard...</LoadingText>
-        </LoadingContainer>
-      </PageContainer>
-    );
-  }
-
-
   return (
     <PageContainer>
       <Modal
@@ -234,31 +191,6 @@ const AdminDashboard = () => {
       <MainContent>
         {/* Page Header Section */}
 
-      <Header>
-        <LogoSection>
-          <Logo>
-            <FaTruck />
-          </Logo>
-          <BrandInfo>
-            <BrandName>Seagills Lanka</BrandName>
-            <BrandTagline>Delivery Management</BrandTagline>
-          </BrandInfo>
-        </LogoSection>
-
-        <UserSection>
-          <UserInfo>
-            <UserName>
-              {JSON.parse(localStorage.getItem("user") || "{}").username ||
-                "Admin"}
-            </UserName>
-            <UserRole>Admin</UserRole>
-          </UserInfo>
-          <SignOutButton onClick={handleSignOut}>Sign Out</SignOutButton>
-        </UserSection>
-      </Header>
-
-      <MainContent>
-
         <PageHeader>
           <div>
             <PageTitle>Admin Dashboard</PageTitle>
@@ -275,79 +207,6 @@ const AdminDashboard = () => {
 
         {/* Reusable Actions Section Component */}
         <ActionsSection actions={quickActions} navigate={navigate} />
-
-        <StatsGrid>
-          <StatCard>
-            <StatIcon color="#5C9FFF">
-              <FaBox />
-            </StatIcon>
-            <StatContent>
-              <StatLabel>Total Orders</StatLabel>
-              <StatValue>{dashboardData.totalOrders}</StatValue>
-              <StatChange positive={dashboardData.ordersChange.includes("+")}>
-                {dashboardData.ordersChange} vs last month
-              </StatChange>
-            </StatContent>
-          </StatCard>
-
-          <StatCard>
-            <StatIcon color="#A0AEC0">
-              <FaTruck />
-            </StatIcon>
-            <StatContent>
-              <StatLabel>Total Trucks</StatLabel>
-              <StatValue>{dashboardData.totalTrucks}</StatValue>
-              <StatChange positive={false}>
-                {dashboardData.trucksChange} no change
-              </StatChange>
-            </StatContent>
-          </StatCard>
-
-          <StatCard>
-            <StatIcon color={theme.colors.secondary}>
-              <FaUsers />
-            </StatIcon>
-            <StatContent>
-              <StatLabel>Coordinators</StatLabel>
-              <StatValue>{dashboardData.coordinators}</StatValue>
-              <StatChange
-                positive={dashboardData.coordinatorsChange.includes("+")}
-              >
-                {dashboardData.coordinatorsChange} new this month
-              </StatChange>
-            </StatContent>
-          </StatCard>
-
-          <StatCard>
-            <StatIcon color="#FFB74D">
-              <FaDollarSign />
-            </StatIcon>
-            <StatContent>
-              <StatLabel>Total Revenue</StatLabel>
-              <StatValue>
-                LKR{" "}
-                {dashboardData.totalRevenue.toLocaleString("en-US", {
-                  minimumFractionDigits: 2,
-                })}
-              </StatValue>
-              <StatChange positive={dashboardData.revenueChange.includes("+")}>
-                {dashboardData.revenueChange} vs last month
-              </StatChange>
-            </StatContent>
-          </StatCard>
-        </StatsGrid>
-
-        <ActionsSection>
-          <SectionTitle>Quick Actions</SectionTitle>
-          <ActionsGrid>
-            {quickActions.map((action, index) => (
-              <ActionCard key={index} onClick={() => navigate(action.path)}>
-                <ActionIcon color={action.color}>{action.icon}</ActionIcon>
-                <ActionTitle>{action.title}</ActionTitle>
-              </ActionCard>
-            ))}
-          </ActionsGrid>
-        </ActionsSection>
 
       </MainContent>
     </PageContainer>
@@ -396,7 +255,7 @@ const LoadingText = styled.p`
   font-size: ${theme.typography.fontSize.lg};
 `;
 
-const Header = styled.header`
+const HeaderStyled = styled.header`
   background: linear-gradient(
     135deg,
     ${theme.colors.primary} 0%,
@@ -524,7 +383,7 @@ const TimeDisplay = styled.div`
 
 
 
-const StatsGrid = styled.div`
+const StatsGridStyled = styled.div`
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: ${theme.spacing.lg};
@@ -583,7 +442,7 @@ const StatChange = styled.div`
   font-weight: ${theme.typography.fontWeight.medium};
 `;
 
-const ActionsSection = styled.div`
+const ActionsSectionStyled = styled.div`
   margin-top: ${theme.spacing.xxl};
 `;
 

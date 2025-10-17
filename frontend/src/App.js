@@ -1,4 +1,3 @@
-
 // frontend/src/App.js
 import React from "react";
 import { toast } from "react-toastify";
@@ -49,6 +48,11 @@ import Admin_Reports from "./pages/Admin_Reports";
 import DriverMap from "./components/DriverMap";
 import AdminMap from "./components/AdminMap";
 
+import Inventory from "./pages/inventory";
+import Stock from "./pages/stock";
+import Suppliers from "./pages/supplier";
+import InventoryPage from "./pages/inventorypage";
+
 // ------------------------
 // Protected Route Component
 // ------------------------
@@ -56,12 +60,15 @@ const ProtectedRoute = ({ children, allowedRoles }) => {
   const token = localStorage.getItem("token");
   const userStr = localStorage.getItem("user");
 
-  if (!token || !userStr) return <Navigate to="/login" replace />;
+  if (!token || !userStr) {
+    return <Navigate to="/login" replace />;
+  }
 
   if (allowedRoles) {
     const user = JSON.parse(userStr);
-    if (!allowedRoles.includes(user.role))
+    if (!allowedRoles.includes(user.role)) {
       return <Navigate to="/login" replace />;
+    }
   }
 
   return children;
@@ -83,63 +90,6 @@ const RoleRoute = ({ children, role }) => {
 // ------------------------
 // App Component
 // ------------------------
-function App() {
-  return (
-
-    // <CartProvider> is the outermost wrapper
-
-    <div className="App">
-      
-
-// frontend/src/App.js
-import React from "react";
-import { toast } from "react-toastify";
-
-import { Routes, Route, Navigate } from "react-router-dom";
-import "./App.css";
-import Home from "./Component/Home/Home";
-import Login from "./Component/Login/Login";
-import Register from "./Component/Register/Register";
-import Products from "./Component/Products/Products";
-import CoordinatorDashboard from "./pages/CoordinatorDashboard";
-import DailyLoading from "./pages/DailyLoading";
-import VerifyOrders from "./pages/VerifyOrders";
-import AdminDashboard from "./pages/AdminDashboard";
-import TruckAssignment from "./pages/TruckAssignment";
-import SetSchedules from "./pages/SetSchedules";
-import EnRouteOrders from "./pages/EnRouteOrders";
-import UpdatePayments from "./pages/UpdatePayments";
-import ProductDetails from "./Component/Products/ProductDetails";
-import { CartProvider } from "./Component/Preorder/CartContext";
-import Cart from "./Component/Preorder/Cart";
-import PreorderForm from "./Component/Preorder/PreorderForm";
-import Layout from "./Component/Layout/Layout";
-import Preorder from "./Component/Preorder/Preorder";
-import Profile from "./Component/Profile/Profile";
-import Inventory from "./pages/inventory";
-import Stock from "./pages/stock";
-import Suppliers from "./pages/supplier";
-import InventoryPage from "./pages/inventorypage";
-
-// Protected Route Component
-const ProtectedRoute = ({ children, allowedRoles }) => {
-  const token = localStorage.getItem("token");
-  const userStr = localStorage.getItem("user");
-
-  if (!token || !userStr) {
-    return <Navigate to="/login" replace />;
-  }
-
-  if (allowedRoles) {
-    const user = JSON.parse(userStr);
-    if (!allowedRoles.includes(user.role)) {
-      return <Navigate to="/login" replace />;
-    }
-  }
-
-  return children;
-};
-
 function App() {
   return (
 
@@ -295,48 +245,6 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["Admin"]}>
               <Admin_Reports />
-
-        <Route
-          path="/stock-dashboard"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <Inventory />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/inventory"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <Inventory />
-            </ProtectedRoute>
-          }
-        />
-        {/*-------- Inventory Management -------- */}
-
-        <Route
-          path="/admin/inventory/inventorypage"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <InventoryPage />
-            </ProtectedRoute>
-          }
-        />
-        
-        <Route
-          path="/admin/inventory/supplier"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <Suppliers />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/admin/inventory/stock"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <Stock />
-
             </ProtectedRoute>
           }
         />
@@ -412,31 +320,31 @@ function App() {
         />
 
         <Route
-  path="/admin/trucks"
-  element={
-    <ProtectedRoute allowedRoles={["Admin"]}>
-      <TruckManagement />
-    </ProtectedRoute>
-  }
-/>
+          path="/admin/trucks"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <TruckManagement />
+            </ProtectedRoute>
+          }
+        />
 
-<Route
-  path="/admin/routes"
-  element={
-    <ProtectedRoute allowedRoles={["Admin"]}>
-      <RouteManagement />
-    </ProtectedRoute>
-  }
-/>
+        <Route
+          path="/admin/routes"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <RouteManagement />
+            </ProtectedRoute>
+          }
+        />
 
-<Route
-  path="/admin-map"
-  element={
-    <ProtectedRoute allowedRoles={["Admin"]}>
-      <AdminMap />
-    </ProtectedRoute>
-  }
-/>
+        <Route
+          path="/admin-map"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <AdminMap />
+            </ProtectedRoute>
+          }
+        />
 
 
         {/* Redirect unknown paths to Home */}
