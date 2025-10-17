@@ -36,5 +36,5 @@ router.put('/:id', updateInventory);
 
 // DELETE /api/inventory/:id - Delete inventory item
 router.delete('/:id', deleteInventory);
-
+//comment
 module.exports = router;
