@@ -55,6 +55,8 @@ const paymentRouter = require("./Route/PaymentRoute");
 const incidentRouter = require("./Route/IncidentRoute");
 const tripSummaryRouter = require("./Route/TripSummaryRoute");
 const orsRoute = require("./Route/ORSRoute"); // OpenRouteService
+const reportRoutes = require("./Route/TruckReportRoute"); // Truck reports
+
 
 // Mount routers
 app.use("/api/users", userRoutes);
@@ -74,7 +76,7 @@ app.use("/api/payments", paymentRouter);
 app.use("/api/incidents", incidentRouter);
 app.use("/api/trip-summaries", tripSummaryRouter);
 app.use("/api/route", orsRoute);
-
+app.use("/api/reports", reportRoutes);
 // ------------------------
 // Routes
 // ------------------------

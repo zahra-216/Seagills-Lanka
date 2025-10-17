@@ -196,17 +196,41 @@ export const routeAPI = {
 };
 
 // Truck Route (Schedule) API
+// Replace your truckRouteAPI section with this:
+
+// Truck Route (Schedule) API
 export const truckRouteAPI = {
-  startDailyRun: (data) =>
-    apiClient.post("/truck-routes/schedules/start-run", data),
-  getAllSchedules: () => apiClient.get("/truck-routes"),
-  getScheduleById: (id) => apiClient.get(`/truck-routes/${id}`),
+  // Create new truck route schedule
+  createTruckRoute: (data) => apiClient.post("/truck-routes", data),
+  
+  // Get all truck routes
+  getAllTruckRoutes: () => apiClient.get("/truck-routes"),
+  
+  // Get single truck route by ID
+  getTruckRouteById: (id) => apiClient.get(`/truck-routes/${id}`),
+  
+  // Get routes by specific truck
   getSchedulesByTruck: (truckId) =>
     apiClient.get(`/truck-routes/truck/${truckId}`),
+  
+  // Get routes by specific date
   getSchedulesByDate: (date) => apiClient.get(`/truck-routes/date/${date}`),
-  createSchedule: (data) => apiClient.post("/truck-routes", data),
-  updateSchedule: (id, data) => apiClient.put(`/truck-routes/${id}`, data),
-  deleteSchedule: (id) => apiClient.delete(`/truck-routes/${id}`),
+  
+  // Update truck route
+  updateTruckRoute: (id, data) => apiClient.put(`/truck-routes/${id}`, data),
+  
+  // Delete truck route
+  deleteTruckRoute: (id) => apiClient.delete(`/truck-routes/${id}`),
+  
+  // Start daily run for a truck
+  startDailyRun: (data) =>
+    apiClient.post("/truck-routes/schedules/start-run", data),
+};
+
+// Daily Report API
+export const reportAPI = {
+  getDailyTruckReport: (date) =>
+    apiClient.get(`/reports/daily/${date}`),
 };
 
 // En-route Order API

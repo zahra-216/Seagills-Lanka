@@ -38,6 +38,8 @@ import PaymentIntegration from "./components/pos/PaymentIntegration";
 import RouteManagement from "./pages/RouteManagement"; // <-- import it
 import CloseTrip from "./pages/CloseTrip";
 import Admin_Reports from "./pages/Admin_Reports";
+import DailyTruckReport from "./pages/DailyTruckReport";
+import TruckRouteSchedule from "./pages/TruckRouteSchedule";
 
 // Maps
 import DriverMap from "./components/DriverMap";
@@ -191,7 +193,15 @@ function App() {
             </ProtectedRoute>
           }
         />
-
+        
+<Route
+  path="/admin/truck-routes"
+  element={
+    <ProtectedRoute allowedRoles={["Admin"]}>
+      <TruckRouteSchedule />
+    </ProtectedRoute>
+  }
+/>
         {/* Delivery Coordinator Routes - Protected */}
         <Route
           path="/coordinator-dashboard"
@@ -284,6 +294,7 @@ function App() {
     </ProtectedRoute>
   }
 />
+<Route path="/admin-reports/daily-truck" element={<DailyTruckReport />} />
 
         {/* Redirect unknown paths to Home */}
         <Route path="*" element={<Navigate to="/" />} />
