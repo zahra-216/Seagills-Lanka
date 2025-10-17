@@ -8,6 +8,7 @@ import {
   FaRoute,
   FaMapMarkedAlt,
   FaSearchLocation,
+  FaBoxOpen,
 } from "react-icons/fa";
 import theme from "../../styles/theme";
 
@@ -48,6 +49,13 @@ export const quickActions = [
     color: "#00BCD4",
   },
   {
+        icon: <FaBoxOpen  />,
+        title: "Manage Stock",
+        description: "Stock management",
+        path: "/admin/inventory",
+        color: "#cf6824ff",
+      },
+  {
     icon: <FaRoute />,
     title: "Route Management",
     description: "Define and manage routes",
@@ -58,7 +66,7 @@ export const quickActions = [
     icon: <FaSearchLocation />,
     title: "Track Truck",
     description: "Monitor truck locations in real-time",
-    path: "/admin/track",
+    path: "/admin-map",
     color: "#4DB6AC",
   },
   {

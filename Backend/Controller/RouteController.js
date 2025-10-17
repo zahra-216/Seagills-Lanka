@@ -18,7 +18,7 @@ const createRoute = async (req, res, next) => {
 // READ: Get a single route by ID
 const getRouteById = async (req, res, next) => {
   try {
-    const route = await Route.findById(req.params.id).populate("branchID");
+    const route = await Route.findById(req.params.id).populate('branchID');
     if (!route) return res.status(404).json({ message: "Route not found" });
     return res.status(200).json(route);
   } catch (err) {
@@ -27,13 +27,14 @@ const getRouteById = async (req, res, next) => {
 };
 
 // READ: Get all routes or routes filtered by branchID
+// READ: Get all routes or routes filtered by branchID
 const getAllRoutes = async (req, res, next) => {
   try {
     const { branchID } = req.query; // optional query
     const filter = {};
     if (branchID) filter.branchID = branchID;
 
-    const routes = await Route.find(filter).populate("branchID");
+    const routes = await Route.find(filter).populate('branchID');
     return res.status(200).json(routes);
   } catch (err) {
     next(err);

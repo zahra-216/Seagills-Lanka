@@ -1,15 +1,21 @@
 // Backend/Model/AssignedTruckModel.js
 const mongoose = require("mongoose");
-const { Schema } = mongoose;
 
-const assignedTruckSchema = new Schema(
+const assignedTruckSchema = new mongoose.Schema(
   {
-    truckID: { type: Schema.Types.ObjectId, ref: "Truck", required: true },
-    driverID: { type: Schema.Types.ObjectId, ref: "Driver", required: true },
-    deliveryCoordinatorID: {
-      type: Schema.Types.ObjectId,
+    truckID: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Truck",
+      required: true,
+    },
+    driverID: {
+      type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
+    },
+    deliveryCoordinatorID: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
     },
     date: { type: Date, required: true },
   },

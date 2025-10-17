@@ -5,7 +5,6 @@ import logo from './Seagills Lanka Logo.png';
 import cartImg from "./cart.png";
 import { useCart } from "../Preorder/CartContext";
 
-
 function NavBar() {
   const { getCartUniqueItemsCount } = useCart();
   const navigate = useNavigate();
@@ -17,7 +16,7 @@ function NavBar() {
 
   return (
     <nav className="navbar">
-      {/* Left: Logo and Brand */}
+      {/* Left: Logo */}
       <div className="navbar-left">
         <img src={logo} alt="Logo" className="navbar-logo" />
       </div>
@@ -28,14 +27,23 @@ function NavBar() {
         <Link to="/products" className="navbar-link">Products</Link>
         <Link to="/about" className="navbar-link">About Us</Link>
         <Link to="/profile" className="navbar-link">Profile</Link>
+        {/* New Track Truck Live button */}
+  <a
+    href="http://localhost:5000"
+    target="_blank"
+    rel="noopener noreferrer"
+    className="navbar-link"
+  >
+    Track Truck Live
+  </a>
       </div>
       
-      {/* Right: Login/Register buttons */}
+      {/* Right: Cart & Auth */}
       <div className="navbar-right">
         <Link to="/cart" className="navbar-cart-link">
           <span className="navbar-cart-icon">
-          <img src={cartImg} alt="Cart" className="navbar-cart-image" />
-          <span className="navbar-cart-count">{cartCount}</span>
+            <img src={cartImg} alt="Cart" className="navbar-cart-image" />
+            <span className="navbar-cart-count">{cartCount}</span>
           </span>
         </Link>
 

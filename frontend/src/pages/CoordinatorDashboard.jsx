@@ -3,8 +3,13 @@ import React, { useState, useEffect } from "react";
 import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
 import theme from "../styles/theme";
-import { FaClock } from "react-icons/fa";
-import { assignedTruckAPI, dailyLoadingAPI, authAPI } from "../services/api";
+import { FaClock, FaPlay, FaCheckCircle } from "react-icons/fa";
+import {
+  assignedTruckAPI,
+  dailyLoadingAPI,
+  authAPI,
+  truckRouteAPI,
+} from "../services/api";
 
 // Import Reusable Components
 import Header from "../Component/Layout/Header";
@@ -12,12 +17,10 @@ import LoadingState from "../Component/common/LoadingState";
 import ErrorBanner from "../Component/common/ErrorBanner";
 import AssignmentCard from "../Component/dashboard/AssignmentCard";
 import SummaryCard from "../Component/dashboard/SummaryCard";
-
-// Import components that use the new gradient prop (ActionCard is imported by ActionsSection)
 import ActionsSection from "../Component/dashboard/ActionsSection";
-import ActionCard from "../Component/dashboard/ActionCard"; // Explicitly imported to use in mapping
+import ActionCard from "../Component/dashboard/ActionCard";
 
-// Import Feature Data (now includes gradient)
+// Import Feature Data
 import { actionCards } from "../features/coordinator/CoordinatorQuickActionsData";
 
 const CoordinatorDashboard = () => {
@@ -25,6 +28,7 @@ const CoordinatorDashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [startingRun, setStartingRun] = useState(false);
 
   const [dashboardData, setDashboardData] = useState({
     user: {
@@ -35,12 +39,17 @@ const CoordinatorDashboard = () => {
       truck: "Not Assigned",
       route: "Not Assigned",
       driver: "Not Assigned",
+      time: "Not Scheduled",
+      scheduledStartTime: "Not Set", // NEW
+      truckId: null,
     },
     summary: {
       completed: 0,
       total: 0,
       revenue: 0,
     },
+    tripStatus: "not_assigned",
+    runStarted: false, // NEW: Track if "Start Daily Run" was clicked
   });
 
   // --- Side Effects and Lifecycle ---
@@ -61,7 +70,6 @@ const CoordinatorDashboard = () => {
 
   // --- Handlers and Data Fetching ---
   const fetchDashboardData = async () => {
-    // ... (Data fetching logic remains the same)
     try {
       setLoading(true);
       setError(null);
@@ -86,42 +94,72 @@ const CoordinatorDashboard = () => {
       }));
 
       const today = new Date().toISOString().split("T")[0];
-      let myAssignment = null;
 
-      const [assignmentResponse, loadingResponse] = await Promise.all([
+      // 1. Fetch combined schedule/assignment data
+      const [scheduleResponse, loadingResponse] = await Promise.all([
         assignedTruckAPI
-          .getAssignmentsByDate(today)
-          .catch(() => ({ data: { success: false, assignments: [] } })),
+          .getCoordinatorDailySchedule(coordinatorId, today)
+          .catch((err) => {
+            console.error("Schedule fetch failed:", err);
+            return { data: { success: false, schedule: null } };
+          }),
         dailyLoadingAPI
           .getTodayLoadings()
           .catch(() => ({ data: { success: false, loadings: [] } })),
       ]);
 
-      if (
-        assignmentResponse.data.success &&
-        assignmentResponse.data.assignments.length > 0
-      ) {
-        myAssignment = assignmentResponse.data.assignments.find(
-          (a) => a.deliveryCoordinatorID._id === coordinatorId
-        );
-      }
+      const dailySchedule = scheduleResponse.data.schedule;
+      let currentTripStatus = "not_assigned";
+      let currentTruckId = null;
+      let runStarted = false;
 
-      if (myAssignment) {
+      if (scheduleResponse.data.success && dailySchedule) {
+        const rawRoute = dailySchedule.route || "No Route Set";
+        const formattedRoute = rawRoute.replace(" to ", " to \n");
+
+        currentTruckId = dailySchedule.truckId;
+
+        // Check trip status from schedule
+        if (dailySchedule.tripStatus === "completed") {
+          currentTripStatus = "completed";
+        } else if (
+          dailySchedule.tripStatus === "in_progress" ||
+          dailySchedule.tripStartedAt
+        ) {
+          currentTripStatus = "in_progress";
+          runStarted = true;
+        } else {
+          currentTripStatus = "scheduled";
+        }
+
+        // --- SET FINAL DASHBOARD DATA ---
         setDashboardData((prev) => ({
           ...prev,
           assignment: {
-            truck: myAssignment.truckID?.plateNo || "Not Assigned",
-            route: "Colombo Central",
-            driver: myAssignment.driverID?.driverName || "Not Assigned",
+            truck: dailySchedule.truck || "Assigned (Schedule Missing)",
+            route: formattedRoute,
+            driver: dailySchedule.driver || "No Driver Assigned",
+            time: dailySchedule.startTime
+              ? `${dailySchedule.startTime}${
+                  dailySchedule.endTime
+                    ? ` - ${dailySchedule.endTime}`
+                    : " (Run Pending)"
+                }`
+              : "No Time Set",
+            scheduledStartTime: dailySchedule.startTime || "Not Set", // NEW
+            truckId: currentTruckId,
           },
+          tripStatus: currentTripStatus,
+          runStarted: runStarted,
         }));
 
+        // --- Loading/Summary Data Logic ---
         if (
           loadingResponse.data.success &&
           loadingResponse.data.loadings.length > 0
         ) {
           const myLoading = loadingResponse.data.loadings.find(
-            (l) => l.coordinatorID._id === coordinatorId
+            (l) => l.coordinatorID?._id === coordinatorId
           );
 
           if (myLoading) {
@@ -141,13 +179,19 @@ const CoordinatorDashboard = () => {
           }
         }
       } else {
+        // No Assignment or Schedule found
         setDashboardData((prev) => ({
           ...prev,
           assignment: {
             truck: "None Today",
             route: "None Today",
             driver: "None Today",
+            time: "Not Scheduled",
+            scheduledStartTime: "Not Set",
+            truckId: null,
           },
+          tripStatus: "not_assigned",
+          runStarted: false,
         }));
       }
     } catch (err) {
@@ -161,12 +205,92 @@ const CoordinatorDashboard = () => {
     }
   };
 
+  // Handle Start Daily Run
+  const handleStartDailyRun = async () => {
+    if (!dashboardData.assignment.truckId) {
+      alert("No truck assignment found. Please contact administrator.");
+      return;
+    }
+
+    if (dashboardData.runStarted) {
+      alert("Daily run has already been started.");
+      return;
+    }
+
+    try {
+      setStartingRun(true);
+      const today = new Date().toISOString().split("T")[0];
+
+      const response = await truckRouteAPI.startDailyRun({
+        truckID: dashboardData.assignment.truckId,
+        date: today,
+      });
+
+      if (response.data.success) {
+        alert("Daily run started successfully!");
+        // Refresh dashboard to show updated status
+        await fetchDashboardData();
+      }
+    } catch (err) {
+      console.error("Error starting daily run:", err);
+      alert(
+        err.response?.data?.message ||
+          "Failed to start daily run. Please try again."
+      );
+    } finally {
+      setStartingRun(false);
+    }
+  };
+
   const handleSignOut = () => {
     authAPI.logout();
     navigate("/login");
   };
 
-  const handleActionClick = (path) => navigate(path);
+  const handleActionClick = (path) => {
+    // Check for trip assignment
+    if (!dashboardData.assignment.truckId) {
+      alert(
+        "You must be assigned a truck for today's run to perform trip actions. If assigned, please refresh."
+      );
+      return;
+    }
+
+    // Logic for Closing the Trip
+    if (path === "/coordinator/close-trip") {
+      if (dashboardData.tripStatus === "completed") {
+        alert(
+          "The trip for today is already closed. Please view the Trip Report."
+        );
+        return;
+      }
+
+      if (!dashboardData.runStarted) {
+        alert(
+          "Please start the daily run first by clicking the 'Start Daily Run' button."
+        );
+        return;
+      }
+
+      navigate(path);
+      return;
+    }
+
+    // Logic for viewing the Report
+    if (path === "/coordinator/trip-report") {
+      if (dashboardData.tripStatus !== "completed") {
+        alert(
+          "The trip is still in progress. The final report is available only after closing the trip."
+        );
+        return;
+      }
+      navigate(path);
+      return;
+    }
+
+    // Default action: Allow all other actions
+    navigate(path);
+  };
 
   // Utility for time formatting
   const formattedTime = currentTime.toLocaleString("en-US", {
@@ -204,9 +328,52 @@ const CoordinatorDashboard = () => {
           </TimeDisplay>
         </WelcomeSection>
 
-        <AssignmentCard assignment={dashboardData.assignment} />
+        {/* Trip Status Banner */}
+        {dashboardData.tripStatus === "completed" && (
+          <StatusBanner $type="success">
+            <FaCheckCircle />
+            <span>
+              Daily run completed successfully! View your trip report in Actions
+              below.
+            </span>
+          </StatusBanner>
+        )}
 
-        {/* Actions Section - Now correctly passes the gradient */}
+        <AssignmentCard
+          assignment={dashboardData.assignment}
+          scheduledStartTime={dashboardData.assignment.scheduledStartTime}
+        />
+
+        {/* Start Daily Run Button */}
+        {dashboardData.tripStatus !== "not_assigned" &&
+          dashboardData.tripStatus !== "completed" && (
+            <StartRunSection>
+              <StartRunButton
+                onClick={handleStartDailyRun}
+                disabled={dashboardData.runStarted || startingRun}
+                $started={dashboardData.runStarted}
+              >
+                {startingRun ? (
+                  "Starting..."
+                ) : dashboardData.runStarted ? (
+                  <>
+                    <FaCheckCircle /> Daily Run Started
+                  </>
+                ) : (
+                  <>
+                    <FaPlay /> Start Daily Run
+                  </>
+                )}
+              </StartRunButton>
+              {dashboardData.runStarted && (
+                <StartRunNote>
+                  Run started successfully. You can now proceed with deliveries
+                  and close the trip when complete.
+                </StartRunNote>
+              )}
+            </StartRunSection>
+          )}
+
         <ActionsContainer>
           <SectionTitle>Actions</SectionTitle>
           <ActionsGrid>
@@ -216,7 +383,7 @@ const CoordinatorDashboard = () => {
                 icon={action.icon}
                 title={action.title}
                 onClick={() => handleActionClick(action.path)}
-                gradient={action.gradient} // Pass the custom gradient prop
+                gradient={action.gradient}
               />
             ))}
           </ActionsGrid>
@@ -285,6 +452,74 @@ const TimeDisplay = styled.div`
 
 const TimeText = styled.span`
   font-weight: ${theme.typography.fontWeight.medium};
+`;
+
+// NEW: Status Banner
+const StatusBanner = styled.div`
+  background: ${(props) =>
+    props.$type === "success"
+      ? "linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)"
+      : "linear-gradient(135deg, #ff9800 0%, #ffa726 100%)"};
+  color: white;
+  padding: ${theme.spacing.lg};
+  border-radius: ${theme.borderRadius.lg};
+  margin-bottom: ${theme.spacing.xl};
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  font-size: ${theme.typography.fontSize.base};
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+
+  svg {
+    font-size: ${theme.typography.fontSize.xl};
+  }
+`;
+
+// NEW: Start Run Section
+const StartRunSection = styled.div`
+  margin-bottom: ${theme.spacing.xl};
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: ${theme.spacing.md};
+`;
+
+const StartRunButton = styled.button`
+  background: ${(props) =>
+    props.$started
+      ? "linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)" // Keep green when started
+      : "linear-gradient(135deg, ${theme.colors.primary} 0%, ${theme.colors.secondary} 100%)"} !important; // Use primary gradient
+  color: ${theme.colors.white};
+  border: none;
+  padding: ${theme.spacing.lg} ${theme.spacing.xl};
+  border-radius: ${theme.borderRadius.lg};
+  font-weight: ${theme.typography.fontWeight.bold};
+  font-size: ${theme.typography.fontSize.lg};
+  cursor: ${(props) => (props.disabled ? "not-allowed" : "pointer")};
+  transition: all ${theme.transitions.normal};
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.sm};
+  box-shadow: 0 4px 12px ${theme.colors.shadowMedium};
+  opacity: ${(props) => (props.disabled && !props.$started ? 0.6 : 1)};
+
+  &:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px ${theme.colors.shadowMedium};
+  }
+
+  svg {
+    font-size: ${theme.typography.fontSize.xl};
+  }
+`;
+
+const StartRunNote = styled.p`
+  color: ${theme.colors.success};
+  font-size: ${theme.typography.fontSize.sm};
+  font-weight: ${theme.typography.fontWeight.medium};
+  text-align: center;
+  margin: 0;
 `;
 
 const ActionsContainer = styled.div`
