@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import "./Profile.css";
 
 function Profile({ userId, token }) {
+  const navigate = useNavigate();
   const [preorders, setPreorders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -153,6 +155,22 @@ function Profile({ userId, token }) {
     }
   }
 
+  //REORDER Handler
+  function handleReorder(order) {
+    // Pass all necessary fields except _id, deliveryDate, and orderStatus
+    navigate("/preorder-form", {
+      state: {
+        products: order.products.map(prod => ({
+          productID: prod.productID,      // Full object for form prefilling
+          quantity: prod.quantity,
+          price: prod.productID.price
+        })),
+        branchID: order.branchID,
+        // You can also pass branch name, user data, etc. if needed for prefilling
+      }
+    });
+  }
+
   // ----- RENDER -----
   return (
     <div className="profile-container">
@@ -214,6 +232,13 @@ function Profile({ userId, token }) {
                       className="profile-delete-btn"
                     >
                       Delete
+                    </button>
+
+                    <button
+                      onClick={() => handleReorder(order)}
+                      className="profile-reorder-btn"
+                    >
+                      Reorder
                     </button>
                   </div>
                 </li>

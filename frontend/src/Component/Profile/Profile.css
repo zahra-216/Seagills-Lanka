@@ -107,7 +107,7 @@
 }
 
 .profile-edit-btn,
-.profile-delete-btn {
+.profile-delete-btn,.profile-reorder-btn {
   padding: 6px 18px;
   border: none;
   border-radius: 7px;
@@ -135,6 +135,16 @@
 .profile-delete-btn:hover {
   background: #EF5350;
   color: #FFF;
+}
+.profile-reorder-btn {
+  background: #c2f8b5; /* theme.colors.backgroundDark */
+  color: #63ec50; /* theme.colors.primaryDark */
+  border: 1px solid #3ba831;
+
+}
+.profile-reorder-btn:hover {
+  background: #78ee69;
+  color: #02880d;
 }
 
 /* Modal Overlay and Dialog Styles */

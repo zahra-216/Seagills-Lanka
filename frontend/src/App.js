@@ -41,6 +41,7 @@ import PaymentIntegration from "./components/pos/PaymentIntegration";
 import RouteManagement from "./pages/RouteManagement"; // <-- import it
 import CloseTrip from "./pages/CloseTrip";
 import AboutUs from "./Component/About/AboutUs";  
+import PreorderReport from "./components/admin/PreorderReport";
 
 // Maps
 import DriverMap from "./components/DriverMap";
@@ -251,6 +252,15 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["Admin"]}>
               <Admin_Reports />
+            </ProtectedRoute>
+          }
+        />
+        
+        <Route
+          path="/admin/preorder-report"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <PreorderReport />
             </ProtectedRoute>
           }
         />

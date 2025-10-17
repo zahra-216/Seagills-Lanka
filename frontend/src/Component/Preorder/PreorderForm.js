@@ -7,7 +7,9 @@ function PreorderForm() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  const { totalAmount, orderDate } = location.state || {};
+  // Check if this is a reorder (from Profile) or a normal cart order
+  const { products: reorderProducts, branchID, orderDate } = location.state || {};
+  const isReorder = !!reorderProducts;
 
   const [address, setAddress] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
@@ -17,13 +19,24 @@ function PreorderForm() {
 
   const user = JSON.parse(localStorage.getItem('user') || '{}');
   const token = localStorage.getItem('token');
-
   const { cartItems, clearCart } = useCart();
 
-  const products = cartItems.map(item => ({
-    productID: item.id,
-    quantity: item.quantity
-  }));
+  // Products: use reorder if present, else use cart
+  const [formProducts, setFormProducts] = useState(() =>
+    isReorder
+      ? reorderProducts.map(item => ({
+          productID: item.productID._id || item.productID,
+          productName: item.productID.productName || item.productID?.productName || '', // display name
+          price: item.price ?? item.productID.price ?? 0,
+          quantity: item.quantity
+        }))
+      : cartItems.map(item => ({
+          productID: item.id,
+          productName: item.name,
+          price: item.price,
+          quantity: item.quantity
+        }))
+  );
 
   // Set min delivery date (tomorrow)
   useEffect(() => {
@@ -35,6 +48,19 @@ function PreorderForm() {
     setMinDate(`${yyyy}-${mm}-${dd}`);
   }, []);
 
+  // Live update product quantity
+  function handleQuantityChange(idx, val) {
+    setFormProducts(prev => prev.map((p, i) =>
+      i === idx ? { ...p, quantity: Math.max(1, Number(val)) } : p
+    ));
+  }
+
+  // Calculate total price
+  const calcTotal = formProducts.reduce(
+    (sum, item) => sum + (item.price * item.quantity),
+    0
+  );
+
   const handleSubmit = async (e) => {
     e.preventDefault();
 
@@ -43,10 +69,9 @@ function PreorderForm() {
       return;
     }
 
-    // Validate delivery date
     const selectedDate = new Date(deliveryDate);
     const today = new Date();
-    today.setHours(0, 0, 0, 0); // reset time
+    today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(today.getDate() + 1);
 
@@ -55,8 +80,8 @@ function PreorderForm() {
       return;
     }
 
-    if (!products.length) {
-      setError('Cart is empty.');
+    if (!formProducts.length) {
+      setError('No products selected.');
       return;
     }
 
@@ -68,7 +93,11 @@ function PreorderForm() {
     const preorderData = {
       registeredCustomerID: user.id,
       address,
-      products,
+      products: formProducts.map(p => ({
+        productID: p.productID,
+        quantity: p.quantity
+      })),
+      branchID: branchID?._id || branchID, // from reorder or undefined
       orderDate: orderDate || new Date(),
       deliveryDate,
       paymentOption
@@ -90,10 +119,11 @@ function PreorderForm() {
         return;
       }
 
-      clearCart();
+      if (!isReorder) clearCart();
+
       navigate('/preorder', {
         state: {
-          totalAmount,
+          totalAmount: calcTotal,
           orderDate,
           address,
           deliveryDate,
@@ -111,10 +141,27 @@ function PreorderForm() {
       <h2>Confirm Your Preorder</h2>
       <div className="preorder-summary">
         <div>
-          <strong>Total Amount:</strong> Rs.{totalAmount || 'N/A'}
+          <strong>Total Amount:</strong> Rs.{calcTotal || 'N/A'}
         </div>
         <div>
           <strong>Order Date:</strong> {orderDate || new Date().toLocaleDateString()}
+        </div>
+        <div>
+          <strong>Products:</strong>
+          <ul className="preorder-products-list">
+            {formProducts.map((item, idx) => (
+              <ul key={item.productID}>
+                {item.productName} &nbsp;
+                <input
+                  type="number"
+                  value={item.quantity}
+                  min={1}
+                  style={{ width: "50px" }}
+                  onChange={e => handleQuantityChange(idx, e.target.value)}
+                />
+              </ul>
+            ))}
+          </ul>
         </div>
       </div>
       <form onSubmit={handleSubmit} className="preorder-form">
@@ -134,7 +181,7 @@ function PreorderForm() {
             value={deliveryDate} 
             onChange={e => setDeliveryDate(e.target.value)} 
             required 
-            min={minDate} // user cannot select today or past
+            min={minDate}
           />
         </div>
         <div className="form-group">
