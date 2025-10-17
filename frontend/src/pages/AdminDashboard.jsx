@@ -1,6 +1,17 @@
 // src/pages/AdminDashboard.jsx
 import React, { useState, useEffect } from "react";
 import styled from "styled-components";
+
+import { useNavigate } from "react-router-dom";
+import theme from "../styles/theme";
+import Modal from "../Component/Modal";
+import { truckAPI, userAPI } from "../services/api";
+import { quickActions } from "../features/admin/AdminQuickActionsData";
+import Header from "../Component/Layout/Header";
+import LoadingState from "../Component/common/LoadingState";
+import StatsGrid from "../Component/dashboard/StatsGrid";
+import ActionsSection from "../Component/dashboard/ActionsSection";
+
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
 import {
@@ -17,20 +28,33 @@ import {
 import Modal from "../Component/Modal";
 import { truckAPI, userAPI } from "../services/api";
 
+
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [currentTime, setCurrentTime] = useState(new Date());
 
+
+  // Dashboard state, which will be passed down to StatsGrid
+  const [dashboardData, setDashboardData] = useState({
+    totalOrders: 1200, // Placeholder
+    ordersChange: "+15%", // Placeholder
+
   const [dashboardData, setDashboardData] = useState({
     totalOrders: 0,
     ordersChange: "+0%",
+
     totalTrucks: 0,
     trucksChange: "+0%",
     coordinators: 0,
     coordinatorsChange: "+0%",
+
+    totalRevenue: 540000, // Placeholder
+    revenueChange: "-5%", // Placeholder
+
     totalRevenue: 0,
     revenueChange: "+0%",
+
   });
 
   const [modal, setModal] = useState({
@@ -39,6 +63,20 @@ const AdminDashboard = () => {
     title: "",
     message: "",
   });
+
+
+  // Data Fetching Logic
+  const fetchDashboardData = async () => {
+    setLoading(true);
+    try {
+      const [trucksRes, coordinatorsRes] = await Promise.all([
+        truckAPI.getAllTrucks(),
+        userAPI.getAllDeliveryCoordinators(),
+      ]);
+
+      const truckCount = trucksRes.data.length;
+      // Assuming coordinatorsRes.data is { count: N, coordinators: [...] }
+      const coordinatorCount = coordinatorsRes.data.count || 0;
 
   const fetchDashboardData = async () => {
     setLoading(true);
@@ -53,6 +91,7 @@ const AdminDashboard = () => {
       const truckCount = trucksRes.data.length; // Backend: getAllDeliveryCoordinators returns an object with a count field: { count: N, coordinators: [...] }
       const coordinatorCount = coordinatorsRes.data.count; // 3. Update the state
 
+
       setDashboardData((prevData) => ({
         ...prevData,
         totalTrucks: truckCount,
@@ -60,12 +99,19 @@ const AdminDashboard = () => {
       }));
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
+
+      // setModal({ isOpen: true, type: 'error', title: 'Data Error', message: 'Could not load dashboard stats.' });
+
     } finally {
       setLoading(false);
     }
   };
 
+
+  // Lifecycle/Side Effects
+
   // Remove body padding
+
   useEffect(() => {
     document.body.style.paddingTop = "0";
     fetchDashboardData();
@@ -74,13 +120,26 @@ const AdminDashboard = () => {
     };
   }, []);
 
+
+
   // Update time every second
+
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentTime(new Date());
     }, 1000);
     return () => clearInterval(timer);
   }, []);
+
+
+  // Handlers
+  const handleSignOut = () => {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    navigate("/login");
+  };
+
+  // Utility for time formatting
 
   const quickActions = [
     {
@@ -120,6 +179,7 @@ const AdminDashboard = () => {
     },
   ];
 
+
   const formatTime = currentTime.toLocaleString("en-US", {
     weekday: "long",
     year: "numeric",
@@ -130,6 +190,14 @@ const AdminDashboard = () => {
     second: "2-digit",
     hour12: true,
   });
+
+
+  // Render Loading State
+  if (loading) {
+    return <LoadingState />;
+  }
+
+  // Main Render
 
   const handleSignOut = () => {
     localStorage.removeItem("token");
@@ -148,6 +216,7 @@ const AdminDashboard = () => {
     );
   }
 
+
   return (
     <PageContainer>
       <Modal
@@ -157,6 +226,13 @@ const AdminDashboard = () => {
         title={modal.title}
         message={modal.message}
       />
+
+
+      {/* Reusable Header Component */}
+      <Header onSignOut={handleSignOut} />
+
+      <MainContent>
+        {/* Page Header Section */}
 
       <Header>
         <LogoSection>
@@ -182,6 +258,7 @@ const AdminDashboard = () => {
       </Header>
 
       <MainContent>
+
         <PageHeader>
           <div>
             <PageTitle>Admin Dashboard</PageTitle>
@@ -191,6 +268,13 @@ const AdminDashboard = () => {
           </div>
           <TimeDisplay>{formatTime}</TimeDisplay>
         </PageHeader>
+
+
+        {/* Reusable Stats Grid Component */}
+        <StatsGrid data={dashboardData} />
+
+        {/* Reusable Actions Section Component */}
+        <ActionsSection actions={quickActions} navigate={navigate} />
 
         <StatsGrid>
           <StatCard>
@@ -264,17 +348,21 @@ const AdminDashboard = () => {
             ))}
           </ActionsGrid>
         </ActionsSection>
+
       </MainContent>
     </PageContainer>
   );
 };
 
-// Styled Components
+
+
+
 const PageContainer = styled.div`
   min-height: 100vh;
   background: ${theme.colors.background};
   font-family: ${theme.typography.fontFamily};
 `;
+
 
 const LoadingContainer = styled.div`
   display: flex;
@@ -395,6 +483,7 @@ const SignOutButton = styled.button`
   }
 `;
 
+
 const MainContent = styled.main`
   max-width: 1400px;
   margin: 0 auto;
@@ -432,6 +521,8 @@ const TimeDisplay = styled.div`
   font-size: ${theme.typography.fontSize.sm};
   font-weight: ${theme.typography.fontWeight.medium};
 `;
+
+
 
 const StatsGrid = styled.div`
   display: grid;
@@ -543,5 +634,6 @@ const ActionTitle = styled.h4`
   font-weight: ${theme.typography.fontWeight.semibold};
   margin: 0;
 `;
+
 
 export default AdminDashboard;

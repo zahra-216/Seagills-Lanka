@@ -73,6 +73,13 @@ export const authAPI = {
   },
 };
 
+// Trip Summary API
+export const tripSummaryAPI = {
+  closeTrip: (data) => apiClient.post("/trip-summaries/close", data),
+  getSummaryByTruckAndDate: (truckId, date) =>
+    apiClient.get(`/trip-summaries/truck/${truckId}?date=${date}`),
+};
+
 // Assigned Truck API
 export const assignedTruckAPI = {
   getAllAssignments: () => apiClient.get("/assigned-trucks"),
@@ -80,6 +87,10 @@ export const assignedTruckAPI = {
     apiClient.get(`/assigned-trucks/coordinator/${coordinatorId}`),
   getAssignmentsByDate: (date) =>
     apiClient.get(`/assigned-trucks/date/${date}`),
+  getCoordinatorDailySchedule: (coordinatorId, date) =>
+    apiClient.get(`/assigned-trucks/schedule/${coordinatorId}/${date}`),
+  getTripStatus: (truckId, date) =>
+    tripSummaryAPI.getSummaryByTruckAndDate(truckId, date),
   createAssignment: (data) => apiClient.post("/assigned-trucks", data),
   updateAssignment: (id, data) => apiClient.put(`/assigned-trucks/${id}`, data),
   deleteAssignment: (id) => apiClient.delete(`/assigned-trucks/${id}`),
@@ -106,8 +117,19 @@ export const userAPI = {
     apiClient.get("/users/delivery-coordinators"),
   getDeliveryCoordinatorById: (id) =>
     apiClient.get(`/users/delivery-coordinators/${id}`),
+  getCoordinatorWithBranch: (id) =>
+    apiClient.get(`/users/delivery-coordinators/${id}/branch`),
   getUsersByRole: (role) => apiClient.get(`/users/role/${role}`),
   getUserById: (id) => apiClient.get(`/users/${id}`),
+};
+
+// Branch API
+export const branchAPI = {
+  getAllBranches: () => apiClient.get("/branches"),
+  getBranchById: (id) => apiClient.get(`/branches/${id}`),
+  createBranch: (data) => apiClient.post("/branches", data),
+  updateBranch: (id, data) => apiClient.put(`/branches/${id}`, data),
+  deleteBranch: (id) => apiClient.delete(`/branches/${id}`),
 };
 
 // Product API
@@ -122,6 +144,18 @@ export const productAPI = {
   createProduct: (data) => apiClient.post("/products", data),
   updateProduct: (id, data) => apiClient.put(`/products/${id}`, data),
   deleteProduct: (id) => apiClient.delete(`/products/${id}`),
+};
+
+// Incident API
+export const incidentAPI = {
+  recordIncident: (data) => apiClient.post("/incidents", data),
+  getIncidentsByTruckAndDate: (truckId, date) =>
+    apiClient.get(`/incidents/truck/${truckId}?date=${date}`),
+  getIncidentsByCoordinator: (coordinatorId, params) =>
+    apiClient.get(`/incidents/coordinator/${coordinatorId}`, { params }),
+  getIncidentById: (id) => apiClient.get(`/incidents/${id}`),
+  updateIncident: (id, data) => apiClient.put(`/incidents/${id}`, data),
+  getAllIncidents: (params) => apiClient.get("/incidents", { params }),
 };
 
 // Preorder API
@@ -147,32 +181,32 @@ export const truckAPI = {
 
 // Driver API
 export const driverAPI = {
-  getAllDrivers: () => apiClient.get("/drivers"),
-  getDriverById: (id) => apiClient.get(`/drivers/${id}`),
-  createDriver: (data) => apiClient.post("/drivers", data),
-  updateDriver: (id, data) => apiClient.put(`/drivers/${id}`, data),
-  deleteDriver: (id) => apiClient.delete(`/drivers/${id}`),
+  getAllDrivers: () => apiClient.get("/users/truck-drivers"), // ensures /api prefix
+  getDriverById: (id) => apiClient.get(`/users/truck-drivers/${id}`),
+  updateDriver: (id, data) => apiClient.put(`/users/${id}`, data),
+  deleteDriver: (id) => apiClient.delete(`/users/${id}`),
 };
 
 // Route API
 export const routeAPI = {
-  getAllRoutes: () => baseClient.get("/routes"),
-  getRouteById: (id) => baseClient.get(`/routes/${id}`),
-  createRoute: (data) => baseClient.post("/routes", data),
-  updateRoute: (id, data) => baseClient.put(`/routes/${id}`, data),
-  deleteRoute: (id) => baseClient.delete(`/routes/${id}`),
+  getAllRoutes: () => apiClient.get("/routes"),
+  createRoute: (data) => apiClient.post("/routes", data),
+  updateRoute: (id, data) => apiClient.put(`/routes/${id}`, data),
+  deleteRoute: (id) => apiClient.delete(`/routes/${id}`),
 };
 
 // Truck Route (Schedule) API
 export const truckRouteAPI = {
-  getAllSchedules: () => baseClient.get("/truck-routes"),
-  getScheduleById: (id) => baseClient.get(`/truck-routes/${id}`),
+  startDailyRun: (data) =>
+    apiClient.post("/truck-routes/schedules/start-run", data),
+  getAllSchedules: () => apiClient.get("/truck-routes"),
+  getScheduleById: (id) => apiClient.get(`/truck-routes/${id}`),
   getSchedulesByTruck: (truckId) =>
-    baseClient.get(`/truck-routes/truck/${truckId}`),
-  getSchedulesByDate: (date) => baseClient.get(`/truck-routes/date/${date}`),
-  createSchedule: (data) => baseClient.post("/truck-routes", data),
-  updateSchedule: (id, data) => baseClient.put(`/truck-routes/${id}`, data),
-  deleteSchedule: (id) => baseClient.delete(`/truck-routes/${id}`),
+    apiClient.get(`/truck-routes/truck/${truckId}`),
+  getSchedulesByDate: (date) => apiClient.get(`/truck-routes/date/${date}`),
+  createSchedule: (data) => apiClient.post("/truck-routes", data),
+  updateSchedule: (id, data) => apiClient.put(`/truck-routes/${id}`, data),
+  deleteSchedule: (id) => apiClient.delete(`/truck-routes/${id}`),
 };
 
 // En-route Order API

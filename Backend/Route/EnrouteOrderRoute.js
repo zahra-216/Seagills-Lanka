@@ -30,4 +30,41 @@ router.get("/:id", enrouteOrderController.getEnrouteOrderById);
 // PATCH /api/enroute-orders/:id
 router.patch("/:id", enrouteOrderController.updateEnrouteOrder);
 
+// User Story 1: Customer sends on-route stop request 
+// POST /api/enroute-orders
+router.post('/', enrouteOrderController.createEnrouteStopRequest);
+
+// User Story 2: Customer adds short note with request
+// PUT /api/enroute-orders/:orderId/note
+router.put('/:orderId/note', enrouteOrderController.updateDeliveryNote);
+
+// ============= SPRINT 2 =============
+
+// User Story 3: Coordinator accepts stop requests
+// PUT /api/enroute-orders/:orderId/accept
+router.put('/:orderId/accept', enrouteOrderController.acceptStopRequest);
+
+// User Story 3: Coordinator rejects stop requests  
+// PUT /api/enroute-orders/:orderId/reject
+router.put('/:orderId/reject', enrouteOrderController.rejectStopRequest);
+
+// User Story 4: Coordinator is instantly notified of stop requests
+// GET /api/enroute-orders/coordinator/:coordinatorId/notifications
+router.get('/coordinator/:coordinatorId/notifications', enrouteOrderController.getPendingRequestsForCoordinator);
+
+// User Story 5: Customer knows if request is accepted or rejected
+// GET /api/enroute-orders/:orderId/status
+router.get('/:orderId/status', enrouteOrderController.getRequestStatus);
+
+// ============= SPRINT 3 =============
+
+// User Story 6: Coordinator uses existing POS system for better payment service
+// User Story 7: Customer receives bill after delivery
+// POST /api/enroute-orders/:orderId/generate-bill
+router.post('/:orderId/generate-bill', enrouteOrderController.generateBillAfterDelivery);
+
+// User Story 8: Admin generates summary report of enroute orders
+// GET /api/enroute-orders/reports/summary
+router.get('/reports/summary', enrouteOrderController.generateEnrouteSummaryReport);
+
 module.exports = router;

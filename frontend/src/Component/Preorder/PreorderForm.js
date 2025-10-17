@@ -1,39 +1,84 @@
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useCart } from './CartContext'; 
 import './PreorderForm.css';
 
 function PreorderForm() {
   const location = useLocation();
   const navigate = useNavigate();
 
-  // Get order total and order date from location state
   const { totalAmount, orderDate } = location.state || {};
 
-  // Local form state
   const [address, setAddress] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
   const [paymentOption, setPaymentOption] = useState('cash');
   const [error, setError] = useState('');
 
-  // Handle form submission
-  const handleSubmit = (e) => {
+  const user = JSON.parse(localStorage.getItem('user') || '{}');
+  const token = localStorage.getItem('token');
+
+  const { cartItems, clearCart } = useCart();
+
+  const products = cartItems.map(item => ({
+    productID: item.id,
+    quantity: item.quantity
+  }));
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (!address || !deliveryDate || !paymentOption) {
       setError('Please fill out all fields');
       return;
     }
+    if (!products.length) {
+      setError('Cart is empty.');
+      return;
+    }
+    if (!user.id) {
+      setError('User not found, please log in.');
+      return;
+    }
 
-    // Redirect to a confirmation page, passing order info in state
-    navigate('/preorder', {
-      state: {
-        totalAmount,
-        orderDate,
-        address,
-        deliveryDate,
-        paymentOption
+    const preorderData = {
+      registeredCustomerID: user.id,
+      address,
+      products,
+      orderDate: orderDate || new Date(),
+      deliveryDate,
+      paymentOption
+    };
+
+    try {
+      const response = await fetch('http://localhost:5000/api/preorders', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify(preorderData)
+      });
+
+      if (!response.ok) {
+        const result = await response.json();
+        setError(result.message || 'Failed to place preorder.');
+        return;
       }
-    });
+
+      clearCart();
+      navigate('/preorder', {
+        state: {
+          totalAmount,
+          orderDate,
+          address,
+          deliveryDate,
+          paymentOption
+        }
+      });
+
+    } catch (err) {
+      setError('Network error.');
+    }
   };
 
   return (
@@ -68,7 +113,7 @@ function PreorderForm() {
         </div>
         <div className="form-group">
           <label>Payment Option</label>
-          <div>
+          <div className="payment-options">
             <label>
               <input 
                 type="radio" 
@@ -77,7 +122,7 @@ function PreorderForm() {
                 onChange={e => setPaymentOption(e.target.value)}
               /> Card
             </label>
-            <label style={{marginLeft: "14px"}}>
+            <label>
               <input 
                 type="radio" 
                 value="cash"

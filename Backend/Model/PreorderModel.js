@@ -7,6 +7,7 @@ const { Schema } = mongoose;
 const preorderSchema = new Schema(
   {
     orderDate: { type: Date, required: true },
+    deliveryDate: { type: Date, required: true },
     orderStatus: { type: String, required: true },
     totalAmount: { type: Number, required: true },
     // validate the role in your CONTROLLER when adding a new record:
@@ -18,6 +19,26 @@ const preorderSchema = new Schema(
       required: true,
     }, // FK -> User
     branchID: { type: Schema.Types.ObjectId, ref: "Branch", required: true }, // FK -> Branch
+
+    categories: {
+      type: String,
+      required: false, // will be set by the controller
+    },
+
+    assignedTruck: {
+      type: new Schema({
+        category: { type: String, required: true },
+        truckID: { type: Schema.Types.ObjectId, ref: "Truck", required: true },
+        coordinatorID: {
+          type: Schema.Types.ObjectId,
+          ref: "User",
+          required: false,
+        },
+        assignedAt: { type: Date, default: Date.now },
+      }),
+      required: false, // Assignment is optional until dispatch
+    },
+
     // Payment-related fields
     paymentMethod: {
       type: String,

@@ -19,6 +19,8 @@ const TruckAssignment = () => {
   const [trucks, setTrucks] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [coordinators, setCoordinators] = useState([]);
+  const [selectedBranch, setSelectedBranch] = useState(null);
+  const [categories] = useState(["meat", "fish", "veg&spices", "fruits"]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
@@ -27,6 +29,7 @@ const TruckAssignment = () => {
     driverID: "",
     deliveryCoordinatorID: "",
     date: new Date().toISOString().split("T")[0],
+    category: "",
   });
 
   const [modal, setModal] = useState({
@@ -36,7 +39,6 @@ const TruckAssignment = () => {
     message: "",
   });
 
-  // Remove body padding
   useEffect(() => {
     document.body.style.paddingTop = "0";
     return () => {
@@ -67,9 +69,7 @@ const TruckAssignment = () => {
   const fetchAssignments = async () => {
     try {
       const response = await assignedTruckAPI.getAllAssignments();
-      if (response.data.success) {
-        setAssignments(response.data.assignments);
-      }
+      if (response.data.success) setAssignments(response.data.assignments);
     } catch (err) {
       console.error("Error fetching assignments:", err);
     }
@@ -86,14 +86,12 @@ const TruckAssignment = () => {
 
   const fetchDrivers = async () => {
     try {
-      const response = await driverAPI.getAllDrivers();
-      if (response.data.drivers) {
-        setDrivers(response.data.drivers);
-      } else if (Array.isArray(response.data)) {
-        setDrivers(response.data);
-      } else {
-        setDrivers([]);
-      }
+      const res = await driverAPI.getAllDrivers();
+      console.log("Drivers response:", res.data);
+      const driversData = Array.isArray(res.data)
+        ? res.data
+        : res.data.drivers || res.data.data || [];
+      setDrivers(driversData);
     } catch (err) {
       console.error("Error fetching drivers:", err);
     }
@@ -102,19 +100,34 @@ const TruckAssignment = () => {
   const fetchCoordinators = async () => {
     try {
       const response = await userAPI.getAllDeliveryCoordinators();
-      if (response.data.coordinators) {
-        setCoordinators(response.data.coordinators);
-      }
+      setCoordinators(response.data.coordinators || []);
     } catch (err) {
       console.error("Error fetching coordinators:", err);
     }
   };
 
   const handleInputChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+  };
+
+  const handleCoordinatorChange = async (e) => {
+    const coordinatorId = e.target.value;
+    setFormData((prev) => ({ ...prev, deliveryCoordinatorID: coordinatorId }));
+
+    // Fetch branch info when coordinator is selected
+    if (coordinatorId) {
+      try {
+        const response = await userAPI.getCoordinatorWithBranch(coordinatorId);
+        if (response.data.success) {
+          setSelectedBranch(response.data.coordinator.branchID);
+        }
+      } catch (err) {
+        console.error("Error fetching coordinator branch:", err);
+        setSelectedBranch(null);
+      }
+    } else {
+      setSelectedBranch(null);
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -123,22 +136,30 @@ const TruckAssignment = () => {
     if (
       !formData.truckID ||
       !formData.driverID ||
-      !formData.deliveryCoordinatorID
+      !formData.deliveryCoordinatorID ||
+      !formData.category
     ) {
-      setModal({
+      return setModal({
         isOpen: true,
         type: "error",
         title: "Missing Information",
-        message: "Please fill in all fields",
+        message: "Please fill in all required fields including category",
       });
-      return;
     }
 
     try {
+      const payload = {
+        truckID: formData.truckID,
+        driverID: formData.driverID,
+        deliveryCoordinatorID: formData.deliveryCoordinatorID,
+        date: formData.date,
+        category: formData.category,
+      };
+
       if (editingId) {
         const response = await assignedTruckAPI.updateAssignment(
           editingId,
-          formData
+          payload
         );
         if (response.data.success) {
           setModal({
@@ -149,7 +170,7 @@ const TruckAssignment = () => {
           });
         }
       } else {
-        const response = await assignedTruckAPI.createAssignment(formData);
+        const response = await assignedTruckAPI.createAssignment(payload);
         if (response.data.success) {
           setModal({
             isOpen: true,
@@ -159,7 +180,6 @@ const TruckAssignment = () => {
           });
         }
       }
-
       resetForm();
       fetchAssignments();
     } catch (err) {
@@ -174,38 +194,44 @@ const TruckAssignment = () => {
   };
 
   const handleEdit = (assignment) => {
+    if (!assignment) return;
     setFormData({
-      truckID: assignment.truckID._id,
-      driverID: assignment.driverID._id,
-      deliveryCoordinatorID: assignment.deliveryCoordinatorID._id,
+      truckID: assignment.truckID?._id || "",
+      driverID: assignment.driverID?._id || "",
+      deliveryCoordinatorID: assignment.deliveryCoordinatorID?._id || "",
       date: new Date(assignment.date).toISOString().split("T")[0],
+      category: assignment.category || "",
     });
-    setEditingId(assignment._id);
+    // set selected branch when editing
+    if (assignment.branchID) {
+      setSelectedBranch(assignment.branchID);
+    }
+    setEditingId(assignment._id || null);
     setShowForm(true);
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm("Are you sure you want to delete this assignment?")) {
-      try {
-        const response = await assignedTruckAPI.deleteAssignment(id);
-        if (response.data.success) {
-          setModal({
-            isOpen: true,
-            type: "success",
-            title: "Deleted",
-            message: "Assignment deleted successfully",
-          });
-          fetchAssignments();
-        }
-      } catch (err) {
-        console.error("Error deleting assignment:", err);
+    if (!window.confirm("Are you sure you want to delete this assignment?"))
+      return;
+    try {
+      const response = await assignedTruckAPI.deleteAssignment(id);
+      if (response.data.success) {
         setModal({
           isOpen: true,
-          type: "error",
-          title: "Error",
-          message: "Failed to delete assignment",
+          type: "success",
+          title: "Deleted",
+          message: "Assignment deleted successfully",
         });
+        fetchAssignments();
       }
+    } catch (err) {
+      console.error("Error deleting assignment:", err);
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "Error",
+        message: "Failed to delete assignment",
+      });
     }
   };
 
@@ -215,18 +241,19 @@ const TruckAssignment = () => {
       driverID: "",
       deliveryCoordinatorID: "",
       date: new Date().toISOString().split("T")[0],
+      category: "",
     });
+    setSelectedBranch(null);
     setEditingId(null);
     setShowForm(false);
   };
 
-  const formatDate = (dateString) => {
-    return new Date(dateString).toLocaleDateString("en-US", {
+  const formatDate = (dateString) =>
+    new Date(dateString).toLocaleDateString("en-US", {
       year: "numeric",
       month: "numeric",
       day: "numeric",
     });
-  };
 
   return (
     <PageContainer>
@@ -301,8 +328,8 @@ const TruckAssignment = () => {
                     <option value="">Choose truck...</option>
                     {trucks.map((truck) => (
                       <option key={truck._id} value={truck._id}>
-                        {truck.plateNo}{" "}
-                        {truck.colour ? `- ${truck.colour}` : ""}
+                        {truck.plateNo || "Unnamed Truck"}
+                        {truck.colour ? ` - ${truck.colour}` : ""}
                       </option>
                     ))}
                   </Select>
@@ -313,7 +340,7 @@ const TruckAssignment = () => {
                   <Select
                     name="deliveryCoordinatorID"
                     value={formData.deliveryCoordinatorID}
-                    onChange={handleInputChange}
+                    onChange={handleCoordinatorChange}
                     required
                   >
                     <option value="">Choose coordinator...</option>
@@ -336,7 +363,41 @@ const TruckAssignment = () => {
                     <option value="">Choose driver...</option>
                     {drivers.map((driver) => (
                       <option key={driver._id} value={driver._id}>
-                        {driver.driverName} - {driver.driverTelephone}
+                        {driver.firstName} {driver.lastName} ({driver.telephone}
+                        )
+                      </option>
+                    ))}
+                  </Select>
+                </FormGroup>
+
+                <FormGroup>
+                  <Label>Branch</Label>
+                  <Input
+                    type="text"
+                    value={
+                      selectedBranch?.branchName || "Select coordinator first"
+                    }
+                    readOnly
+                    style={{
+                      backgroundColor: "#f5f5f5",
+                      cursor: "not-allowed",
+                      color: selectedBranch ? "#333" : "#999",
+                    }}
+                  />
+                </FormGroup>
+
+                <FormGroup>
+                  <Label>Food Category</Label>
+                  <Select
+                    name="category"
+                    value={formData.category}
+                    onChange={handleInputChange}
+                    required
+                  >
+                    <option value="">Choose category...</option>
+                    {categories.map((cat) => (
+                      <option key={cat} value={cat}>
+                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
                       </option>
                     ))}
                   </Select>
@@ -374,7 +435,6 @@ const TruckAssignment = () => {
 
         <AssignmentsSection>
           <SectionTitle>All Truck Assignments</SectionTitle>
-
           {loading ? (
             <LoadingText>Loading assignments...</LoadingText>
           ) : assignments.length === 0 ? (
@@ -385,7 +445,9 @@ const TruckAssignment = () => {
             <AssignmentsTable>
               <TableHeader>
                 <HeaderCell>Truck</HeaderCell>
-                <HeaderCell>Delivery Coordinator</HeaderCell>
+                <HeaderCell>Coordinator</HeaderCell>
+                <HeaderCell>Branch</HeaderCell>
+                <HeaderCell>Category</HeaderCell>
                 <HeaderCell>Driver</HeaderCell>
                 <HeaderCell>Date</HeaderCell>
                 <HeaderCell>Status</HeaderCell>
@@ -402,7 +464,29 @@ const TruckAssignment = () => {
                       {assignment.deliveryCoordinatorID?.lastName}
                     </TableCell>
                     <TableCell>
-                      {assignment.driverID?.driverName || "N/A"}
+                      {assignment.branchID?.branchName || "N/A"}
+                    </TableCell>
+                    <TableCell>
+                      <StatusBadge
+                        active={true}
+                        style={{
+                          background:
+                            assignment.category === "meat"
+                              ? "#e74c3c"
+                              : assignment.category === "fish"
+                              ? "#3498db"
+                              : assignment.category === "veg&spices"
+                              ? "#2ecc71"
+                              : "#f39c12",
+                        }}
+                      >
+                        {assignment.category || "N/A"}
+                      </StatusBadge>
+                    </TableCell>
+                    <TableCell>
+                      {assignment.driverID
+                        ? `${assignment.driverID.firstName} ${assignment.driverID.lastName}`
+                        : "N/A"}
                     </TableCell>
                     <TableCell>{formatDate(assignment.date)}</TableCell>
                     <TableCell>
@@ -436,6 +520,10 @@ const TruckAssignment = () => {
     </PageContainer>
   );
 };
+
+//
+// --------------- Styled Components (unchanged) ---------------
+//
 
 // Styled Components
 const PageContainer = styled.div`

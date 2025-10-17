@@ -1,26 +1,37 @@
 // Backend/Model/AssignedTruckModel.js
 const mongoose = require("mongoose");
-const { Schema } = mongoose;
 
-const assignedTruckSchema = new Schema(
+const assignedTruckSchema = new mongoose.Schema(
   {
-    truckID: { type: Schema.Types.ObjectId, ref: "Truck", required: true },
-    driverID: { type: Schema.Types.ObjectId, ref: "Driver", required: true },
-    deliveryCoordinatorID: {
-      type: Schema.Types.ObjectId,
+    truckID: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Truck",
+      required: true,
+    },
+    driverID: {
+      type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
     },
+    deliveryCoordinatorID: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+    },
     date: { type: Date, required: true },
+
+    category: {
+      type: String,
+      enum: ["meat", "fish", "veg&spices", "fruits"],
+      required: true,
+    },
+    branchID: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Branch",
+      required: true,
+    },
   },
   { timestamps: true }
 );
-
-// Ensure uniqueness
-// assignedTruckSchema.index(
-//   { truckID: 1, driverID: 1, deliveryCoordinatorID: 1, date: 1 },
-//   { unique: true }
-// );
 
 // One truck per day
 assignedTruckSchema.index({ truckID: 1, date: 1 }, { unique: true });
@@ -28,7 +39,7 @@ assignedTruckSchema.index({ truckID: 1, date: 1 }, { unique: true });
 // One driver per day
 assignedTruckSchema.index({ driverID: 1, date: 1 }, { unique: true });
 
-// One delivery coordinator per day
+// One delivery coordinator per day (only ONE category per day)
 assignedTruckSchema.index(
   { deliveryCoordinatorID: 1, date: 1 },
   { unique: true }

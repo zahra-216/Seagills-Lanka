@@ -1,155 +1,271 @@
-// Initialize socket.io connection
-const socket = io();
+// ------------------------
+// Initialize Socket.IO connection
+// ------------------------
+const socket = io("http://localhost:5000"); // backend explicitly
 
-// Check if the browser supports geolocation
-if (navigator.geolocation) {
-  navigator.geolocation.watchPosition(
-    (position) => {
-      const { latitude, longitude } = position.coords;
-      socket.emit("send-location", { latitude, longitude });
-    },
-    (error) => {
-      console.error(error);
-    },
-    {
-      enableHighAccuracy: true,
-      timeout: 5000,
-      maximumAge: 0,
-    }
-  );
-}
-
+// ------------------------
 // Initialize map
-const map = L.map("map").setView([0, 0], 16);
+// ------------------------
+const map = L.map("map").setView([6.9271, 79.8612], 10);
 
-// Add tile layer
+// Tile layer
 L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
   attribution: "Seagills Lanka Delivery",
 }).addTo(map);
 
-// Empty objects to store markers and routes
-const markers = {};
+// ------------------------
+// Marker & layer storage
+// ------------------------
+const markers = {};        // user marker
 const branchMarkers = {};
-const routeLines = {};
+const truckMarkers = {};
+const routeLayers = {};
+const closestBranchBanner = document.getElementById("closest-branch-banner");
 let lastClosestBranchId = null;
 
-// Banner element for closest branch
-const closestBranchBanner = document.createElement("div");
-closestBranchBanner.id = "closest-branch-banner";
-closestBranchBanner.style.position = "absolute";
-closestBranchBanner.style.top = "10px";
-closestBranchBanner.style.left = "50%";
-closestBranchBanner.style.transform = "translateX(-50%)";
-closestBranchBanner.style.background = "white";
-closestBranchBanner.style.color = "#000";
-closestBranchBanner.style.fontFamily = "sans-serif";
-closestBranchBanner.style.fontSize = "16px";
-closestBranchBanner.style.padding = "10px 20px";
-closestBranchBanner.style.borderRadius = "5px";
-closestBranchBanner.style.boxShadow = "0 2px 6px rgba(0,0,0,0.3)";
-closestBranchBanner.style.zIndex = 1000;
-closestBranchBanner.style.display = "none";
-document.body.appendChild(closestBranchBanner);
-
+// ------------------------
 // Custom icons
+// ------------------------
 const deviceIcon = L.icon({
-  iconUrl: '/images/marker.png',
+  iconUrl: "/images/marker.png",
   iconSize: [50, 50],
   iconAnchor: [25, 25],
 });
 
 const branchIcon = L.icon({
-  iconUrl: '/images/branch.png',
+  iconUrl: "/images/branch.png",
   iconSize: [50, 50],
   iconAnchor: [25, 50],
 });
 
-// Fetch branch data and render fixed markers
-fetch("/branches")
-  .then((res) => res.json())
-  .then((branches) => {
-    branches.forEach((branch) => {
-      const [lon, lat] = branch.location.coordinates;
-      branchMarkers[branch._id] = L.marker([lat, lon], {
-        title: branch.branchName,
-        icon: branchIcon,
-      }).addTo(map)
-        .bindPopup(`<b>${branch.branchName}</b>`);
-    });
-  })
-  .catch((err) => console.error("Error fetching branches:", err));
+const truckIcon = L.icon({
+  iconUrl: "/images/truck.png",
+  iconSize: [50, 50],
+  iconAnchor: [25, 25],
+});
 
-// Function to calculate Euclidean distance (approx for nearest branch)
+// ------------------------
+// Helper functions
+// ------------------------
 function getDistance(lat1, lon1, lat2, lon2) {
-  return Math.sqrt(Math.pow(lat1 - lat2, 2) + Math.pow(lon1 - lon2, 2));
+  return Math.sqrt((lat1 - lat2) ** 2 + (lon1 - lon2) ** 2);
 }
 
-// Function to show closest branch banner
-function showClosestBranchMessage(branch) {
-  if (!branch || branch._id === lastClosestBranchId) return;
-  lastClosestBranchId = branch._id;
-
-  closestBranchBanner.innerHTML = `Closest branch to your location is <b>${branch.branchName}</b>`;
-  closestBranchBanner.style.display = "block";
-
-  setTimeout(() => {
-    closestBranchBanner.style.display = "none";
-  }, 5000);
+function drawORSFeature(feature, style) {
+  const coords = feature.geometry.coordinates.map(c => [c[1], c[0]]);
+  return L.polyline(coords, style);
 }
 
-// Socket.io: receive device locations
-socket.on("receive-location", (data) => {
-  const { id, latitude, longitude } = data;
+// ------------------------
+// Truck popup content
+// ------------------------
+function getTruckPopupContent(truck) {
+  let content = `
+    <b>Truck Number:</b> ${truck.truckNumber || truck._id}<br>
+    <b>Colour:</b> ${truck.colour || 'N/A'}<br>
+    <b>Status:</b> ${truck.status || 'idle'}<br>
+  `;
 
-  // Add/update device marker
-  if (markers[id]) {
-    markers[id].setLatLng([latitude, longitude]);
-  } else {
-    markers[id] = L.marker([latitude, longitude], { icon: deviceIcon }).addTo(map);
+  if (truck.status && (truck.status.toLowerCase() === "enroute" || truck.status.toLowerCase() === "assigned")) {
+    content += `<button class="request-order-btn" data-truck-id="${truck._id}">
+                  Request Order
+                </button>`;
   }
 
-  // Center map
-  map.setView([latitude, longitude], 16);
+  return content;
+}
 
-  // Find closest branch
-  let closestBranch = null;
-  let minDistance = Infinity;
-  for (const branchId in branchMarkers) {
-    const branchLatLng = branchMarkers[branchId].getLatLng();
-    const dist = getDistance(latitude, longitude, branchLatLng.lat, branchLatLng.lng);
-    if (dist < minDistance) {
-      minDistance = dist;
-      closestBranch = { _id: branchId, branchName: branchMarkers[branchId].options.title };
-    }
+// ------------------------
+// Fetch branches and create clickable markers
+// ------------------------
+let allBranches = [];
+fetch("/api/branches")
+  .then(res => res.json())
+  .then(branches => {
+    allBranches = branches;
+
+    branches.forEach(branch => {
+      const [lon, lat] = branch.location.coordinates;
+      const marker = L.marker([lat, lon], { icon: branchIcon, title: branch.branchName }).addTo(map);
+      branchMarkers[branch._id] = { marker, data: branch, latlng: L.latLng(lat, lon) };
+
+      // Clickable branch marker to show routes
+      marker.on("click", () => {
+        fetch(`/api/routes?branchID=${branch._id}`)
+          .then(res => res.json())
+          .then(routes => showBranchRoutes(branch, routes))
+          .catch(console.error);
+      });
+    });
+
+    initGeolocation();
+    initTrucks(); // fetch and render all trucks
+  })
+  .catch(err => console.error("Error fetching branches:", err));
+
+// ------------------------
+// Geolocation
+// ------------------------
+function initGeolocation() {
+  if (!navigator.geolocation) { alert("Geolocation not supported"); return; }
+
+  navigator.geolocation.getCurrentPosition(
+    pos => handleUserPositionUpdate(pos.coords),
+    err => console.error(err),
+    { enableHighAccuracy: true, timeout: 5000 }
+  );
+
+  navigator.geolocation.watchPosition(
+    pos => handleUserPositionUpdate(pos.coords),
+    err => console.error(err),
+    { enableHighAccuracy: true, maximumAge: 0, timeout: 10000 }
+  );
+}
+
+function handleUserPositionUpdate(coords) {
+  const { latitude, longitude } = coords;
+  const userId = "user";
+
+  if (markers[userId]) markers[userId].setLatLng([latitude, longitude]);
+  else {
+    markers[userId] = L.marker([latitude, longitude], { icon: deviceIcon })
+      .addTo(map)
+      .bindPopup("You are here")
+      .openPopup();
   }
 
-  // Show banner for closest branch
-  showClosestBranchMessage(closestBranch);
+  map.setView([latitude, longitude], 13);
 
-  // Draw route to closest branch
-  if (closestBranch) {
-    const branchLatLng = branchMarkers[closestBranch._id].getLatLng();
-    fetch(`/api/route?start=${longitude},${latitude}&end=${branchLatLng.lng},${branchLatLng.lat}`)
-      .then((res) => res.json())
-      .then((routeData) => {
-        if (routeData.features && routeData.features.length > 0) {
-          const coords = routeData.features[0].geometry.coordinates.map(c => [c[1], c[0]]);
-          if (routeLines[id]) map.removeLayer(routeLines[id]);
-          routeLines[id] = L.polyline(coords, { color: "blue", weight: 4 }).addTo(map);
-        }
+  // Closest branch logic
+  let closest = null, minDist = Infinity;
+  allBranches.forEach(branch => {
+    const [lon, lat] = branch.location.coordinates;
+    const dist = getDistance(latitude, longitude, lat, lon);
+    if (dist < minDist) { minDist = dist; closest = { id: branch._id, data: branch, latlng: L.latLng(lat, lon) }; }
+  });
+  if (!closest) return;
+
+  if (lastClosestBranchId !== closest.id) {
+    lastClosestBranchId = closest.id;
+
+    closestBranchBanner.innerHTML = `Closest branch: <b>${closest.data.branchName}</b>`;
+    closestBranchBanner.style.display = "block";
+    setTimeout(() => closestBranchBanner.style.display = "none", 5000);
+
+    // Draw ORS route
+    if (routeLayers.userToBranch) { map.removeLayer(routeLayers.userToBranch); delete routeLayers.userToBranch; }
+    const start = `${longitude},${latitude}`;
+    const end = `${closest.latlng.lng},${closest.latlng.lat}`;
+    fetch(`/api/route?start=${start}&end=${end}`)
+      .then(r => r.json())
+      .then(data => {
+        const feat = data.features?.[0]; if (!feat) return;
+        routeLayers.userToBranch = drawORSFeature(feat, { color: "blue", weight: 5 }).addTo(map);
+        map.fitBounds(routeLayers.userToBranch.getBounds());
       })
-      .catch((err) => console.error("Error fetching route:", err));
+      .catch(console.error);
+  }
+}
+
+// ------------------------
+// Fetch and render all trucks
+// ------------------------
+function initTrucks() {
+  fetch("/api/trucks")
+    .then(res => res.json())
+    .then(trucks => {
+      trucks.forEach(truck => {
+        let coords = truck.currentLocation?.coordinates;
+
+        // fallback to branch coordinates or default
+        if (!coords || coords.length !== 2) {
+          const branch = allBranches.find(b => b._id === truck.branchID?._id);
+          coords = branch?.location?.coordinates || [79.8612, 6.9271];
+        }
+
+        const [lon, lat] = coords;
+        const marker = L.marker([lat, lon], { icon: truckIcon })
+          .addTo(map)
+          .bindPopup(getTruckPopupContent(truck));
+        truckMarkers[truck._id] = marker;
+      });
+    })
+    .catch(err => console.error("Error fetching trucks:", err));
+}
+
+// ------------------------
+// Truck socket updates
+// ------------------------
+socket.on("update-truck-location", ({ truckID, lat, lon, status, truckNumber, colour }) => {
+  const truckData = { _id: truckID, truckNumber, colour, status };
+
+  if (truckMarkers[truckID]) {
+    truckMarkers[truckID].setLatLng([lat, lon]);
+    const popup = truckMarkers[truckID].getPopup();
+    if (popup) popup.setContent(getTruckPopupContent(truckData));
+  } else {
+    const marker = L.marker([lat, lon], { icon: truckIcon })
+      .addTo(map)
+      .bindPopup(getTruckPopupContent(truckData));
+    truckMarkers[truckID] = marker;
   }
 });
 
-// Remove marker and route when device disconnects
-socket.on("user-disconnected", (id) => {
-  if (markers[id]) {
-    map.removeLayer(markers[id]);
-    delete markers[id];
+// ------------------------
+// Handle "Request Order" button clicks
+// ------------------------
+document.addEventListener("click", (e) => {
+  if (e.target && e.target.classList.contains("request-order-btn")) {
+    const truckID = e.target.dataset.truckId;
+    alert(`Request order clicked for truck: ${truckID}`);
+    // TODO: replace alert with API call
   }
-  if (routeLines[id]) {
-    map.removeLayer(routeLines[id]);
-    delete routeLines[id];
-  }
+});
+
+// ------------------------
+// Branch popup handling
+// ------------------------
+function showBranchRoutes(branch, routes) {
+  const popupBox = document.getElementById("branch-routes-popup");
+  const popupTitle = document.getElementById("branch-popup-title");
+  const routesContainer = document.getElementById("branch-popup-routes");
+
+  popupTitle.innerText = branch.branchName;
+  routesContainer.innerHTML = "";
+
+  if (!routes.length) routesContainer.innerHTML = "<p>No routes available.</p>";
+  else routes.forEach(route => {
+    const btn = document.createElement("button");
+    btn.classList.add("route-btn");
+    btn.textContent = `${route.start.name} → ${route.end.name}`;
+    btn.onclick = () => {
+      if (routeLayers.userToBranch) { map.removeLayer(routeLayers.userToBranch); delete routeLayers.userToBranch; }
+      if (routeLayers.branchRoute) { map.removeLayer(routeLayers.branchRoute); delete routeLayers.branchRoute; }
+
+      const start = `${route.start.location.coordinates[0]},${route.start.location.coordinates[1]}`;
+      const end = `${route.end.location.coordinates[0]},${route.end.location.coordinates[1]}`;
+      fetch(`/api/route?start=${start}&end=${end}`)
+        .then(r => r.json())
+        .then(data => {
+          const feat = data.features?.[0]; if (!feat) return;
+
+          // Draw the route
+          routeLayers.branchRoute = drawORSFeature(feat, { color: "red", weight: 5 }).addTo(map);
+
+          // Smoothly fly to bounds with padding and max zoom
+          const bounds = routeLayers.branchRoute.getBounds();
+          map.flyToBounds(bounds, { padding: [60, 60], maxZoom: 15 });
+        })
+        .catch(console.error);
+    };
+    routesContainer.appendChild(btn);
+  });
+
+  popupBox.style.display = "block";
+}
+
+document.getElementById("branch-popup-close").addEventListener("click", () => {
+  const popupBox = document.getElementById("branch-routes-popup");
+  popupBox.style.display = "none";
+  if (routeLayers.branchRoute) { map.removeLayer(routeLayers.branchRoute); delete routeLayers.branchRoute; }
 });

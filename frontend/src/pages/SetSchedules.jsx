@@ -11,6 +11,9 @@ import {
   FaTimes,
   FaRoute,
   FaClock,
+  FaCheckCircle,
+  FaHourglassHalf,
+  FaCalendar,
 } from "react-icons/fa";
 import { truckRouteAPI, truckAPI, routeAPI } from "../services/api";
 import Modal from "../Component/Modal";
@@ -29,7 +32,6 @@ const SetSchedules = () => {
     routeID: "",
     date: new Date().toISOString().split("T")[0],
     startTime: "",
-    endTime: "",
   });
 
   const [modal, setModal] = useState({
@@ -39,7 +41,6 @@ const SetSchedules = () => {
     message: "",
   });
 
-  // Remove body padding
   useEffect(() => {
     document.body.style.paddingTop = "0";
     return () => {
@@ -99,17 +100,13 @@ const SetSchedules = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    if (
-      !formData.truckID ||
-      !formData.routeID ||
-      !formData.startTime ||
-      !formData.endTime
-    ) {
+    if (!formData.truckID || !formData.routeID || !formData.startTime) {
       setModal({
         isOpen: true,
         type: "error",
         title: "Missing Information",
-        message: "Please fill in all fields",
+        message:
+          "Please fill in all required fields (Truck, Route, Date, Start Time)",
       });
       return;
     }
@@ -151,11 +148,10 @@ const SetSchedules = () => {
 
   const handleEdit = (schedule) => {
     setFormData({
-      truckID: schedule.truckID._id,
-      routeID: schedule.routeID._id,
+      truckID: schedule.truckID?._id || "",
+      routeID: schedule.routeID?._id || "",
       date: new Date(schedule.date).toISOString().split("T")[0],
-      startTime: schedule.startTime,
-      endTime: schedule.endTime,
+      startTime: schedule.startTime || "",
     });
     setEditingId(schedule._id);
     setShowForm(true);
@@ -190,7 +186,6 @@ const SetSchedules = () => {
       routeID: "",
       date: new Date().toISOString().split("T")[0],
       startTime: "",
-      endTime: "",
     });
     setEditingId(null);
     setShowForm(false);
@@ -206,6 +201,33 @@ const SetSchedules = () => {
 
   const formatTime = (timeString) => {
     return timeString;
+  };
+
+  // NEW: Get status badge based on trip status
+  const getStatusBadge = (schedule) => {
+    const status = schedule.tripStatus || "scheduled";
+
+    switch (status) {
+      case "completed":
+        return (
+          <StatusBadge $status="completed">
+            <FaCheckCircle /> Completed
+          </StatusBadge>
+        );
+      case "in_progress":
+        return (
+          <StatusBadge $status="in_progress">
+            <FaHourglassHalf /> In Progress
+          </StatusBadge>
+        );
+      case "scheduled":
+      default:
+        return (
+          <StatusBadge $status="scheduled">
+            <FaCalendar /> Scheduled
+          </StatusBadge>
+        );
+    }
   };
 
   return (
@@ -326,17 +348,6 @@ const SetSchedules = () => {
                     required
                   />
                 </FormGroup>
-
-                <FormGroup>
-                  <Label>End Time</Label>
-                  <Input
-                    type="time"
-                    name="endTime"
-                    value={formData.endTime}
-                    onChange={handleInputChange}
-                    required
-                  />
-                </FormGroup>
               </FormGrid>
 
               <ButtonGroup>
@@ -400,12 +411,17 @@ const SetSchedules = () => {
                         <FaClock />
                       </InfoIcon>
                       <InfoText>
-                        {formatTime(schedule.startTime)} -{" "}
-                        {formatTime(schedule.endTime)}
+                        {formatTime(schedule.startTime)}
+                        {schedule.endTime
+                          ? ` - ${formatTime(schedule.endTime)}`
+                          : " (Run Pending)"}
                       </InfoText>
                     </InfoRow>
 
                     <DateInfo>{formatDate(schedule.date)}</DateInfo>
+
+                    {/* NEW: Status Badge */}
+                    <StatusSection>{getStatusBadge(schedule)}</StatusSection>
                   </CardBody>
                 </ScheduleCard>
               ))}
@@ -417,7 +433,7 @@ const SetSchedules = () => {
   );
 };
 
-// Styled Components (similar to TruckAssignment)
+// Styled Components
 const PageContainer = styled.div`
   min-height: 100vh;
   background: ${theme.colors.background};
@@ -815,6 +831,48 @@ const DateInfo = styled.div`
   color: ${theme.colors.textSecondary};
   font-size: ${theme.typography.fontSize.sm};
   text-align: center;
+`;
+
+// NEW: Status Badge Styles
+const StatusSection = styled.div`
+  margin-top: ${theme.spacing.md};
+  display: flex;
+  justify-content: center;
+`;
+
+const StatusBadge = styled.div`
+  display: inline-flex;
+  align-items: center;
+  gap: ${theme.spacing.xs};
+  padding: ${theme.spacing.xs} ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.lg};
+  font-size: ${theme.typography.fontSize.xs};
+  font-weight: ${theme.typography.fontWeight.semibold};
+
+  ${(props) => {
+    switch (props.$status) {
+      case "completed":
+        return `
+          background: linear-gradient(135deg, #4caf50 0%, #66bb6a 100%);
+          color: white;
+        `;
+      case "in_progress":
+        return `
+          background: linear-gradient(135deg, #ff9800 0%, #ffa726 100%);
+          color: white;
+        `;
+      case "scheduled":
+      default:
+        return `
+          background: linear-gradient(135deg, #2196f3 0%, #42a5f5 100%);
+          color: white;
+        `;
+    }
+  }}
+
+  svg {
+    font-size: ${theme.typography.fontSize.sm};
+  }
 `;
 
 export default SetSchedules;

@@ -331,7 +331,12 @@ const getTodayLoadings = async (req, res) => {
       );
 
     if (!loadings.length) {
-      return res.status(404).json({ message: "No loadings found for today" });
+      return res.status(200).json({
+        success: true,
+        date: today.toISOString().split("T")[0],
+        count: 0,
+        loadings: [], // Return empty array
+      });
     }
 
     res.json({
