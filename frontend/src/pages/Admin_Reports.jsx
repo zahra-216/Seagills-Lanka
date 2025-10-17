@@ -1,4 +1,5 @@
 // src/pages/Admin_Reports.jsx
+
 import React, { useEffect } from "react";
 import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
@@ -91,7 +92,19 @@ const AdminReports = () => {
                   <ReportTitle>{report.title}</ReportTitle>
                   <ReportDescription>{report.description}</ReportDescription>
                 </ReportContent>
-                <ViewButton>View Report →</ViewButton>
+                <ViewButton
+                  onClick={() => {
+                    if (report.id === "preorder") {
+                      navigate("/admin/preorder-report"); // Preorder Report page
+                    } else if (report.id === "enroute") {
+                      navigate("/admin/enroute-report"); // Enroute Orders page
+                    } else if (report.id === "truck-route") {
+                      navigate("/admin/truck-route-report"); // Truck Route Report page
+                    }
+                  }}
+                >
+                View Report →
+                </ViewButton>
               </ReportCard>
             );
           })}

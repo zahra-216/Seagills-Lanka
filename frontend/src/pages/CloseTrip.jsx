@@ -47,13 +47,6 @@ const CloseTrip = () => {
   const [runNotStartedModal, setRunNotStartedModal] = useState(false);
 
   useEffect(() => {
-    document.body.style.paddingTop = "0";
-    return () => {
-      document.body.style.paddingTop = "80px";
-    };
-  }, []);
-
-  useEffect(() => {
     fetchAssignmentData();
   }, []);
 

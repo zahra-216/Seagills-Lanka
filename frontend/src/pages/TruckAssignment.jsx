@@ -19,8 +19,6 @@ const TruckAssignment = () => {
   const [trucks, setTrucks] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [coordinators, setCoordinators] = useState([]);
-  const [selectedBranch, setSelectedBranch] = useState(null);
-  const [categories] = useState(["meat", "fish", "veg&spices", "fruits"]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
 
@@ -29,7 +27,6 @@ const TruckAssignment = () => {
     driverID: "",
     deliveryCoordinatorID: "",
     date: new Date().toISOString().split("T")[0],
-    category: "",
   });
 
   const [modal, setModal] = useState({
@@ -110,40 +107,19 @@ const TruckAssignment = () => {
     setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleCoordinatorChange = async (e) => {
-    const coordinatorId = e.target.value;
-    setFormData((prev) => ({ ...prev, deliveryCoordinatorID: coordinatorId }));
-
-    // Fetch branch info when coordinator is selected
-    if (coordinatorId) {
-      try {
-        const response = await userAPI.getCoordinatorWithBranch(coordinatorId);
-        if (response.data.success) {
-          setSelectedBranch(response.data.coordinator.branchID);
-        }
-      } catch (err) {
-        console.error("Error fetching coordinator branch:", err);
-        setSelectedBranch(null);
-      }
-    } else {
-      setSelectedBranch(null);
-    }
-  };
-
   const handleSubmit = async (e) => {
     e.preventDefault();
 
     if (
       !formData.truckID ||
       !formData.driverID ||
-      !formData.deliveryCoordinatorID ||
-      !formData.category
+      !formData.deliveryCoordinatorID
     ) {
       return setModal({
         isOpen: true,
         type: "error",
         title: "Missing Information",
-        message: "Please fill in all required fields including category",
+        message: "Please fill in all fields",
       });
     }
 
@@ -153,7 +129,6 @@ const TruckAssignment = () => {
         driverID: formData.driverID,
         deliveryCoordinatorID: formData.deliveryCoordinatorID,
         date: formData.date,
-        category: formData.category,
       };
 
       if (editingId) {
@@ -200,12 +175,7 @@ const TruckAssignment = () => {
       driverID: assignment.driverID?._id || "",
       deliveryCoordinatorID: assignment.deliveryCoordinatorID?._id || "",
       date: new Date(assignment.date).toISOString().split("T")[0],
-      category: assignment.category || "",
     });
-    // set selected branch when editing
-    if (assignment.branchID) {
-      setSelectedBranch(assignment.branchID);
-    }
     setEditingId(assignment._id || null);
     setShowForm(true);
   };
@@ -241,9 +211,7 @@ const TruckAssignment = () => {
       driverID: "",
       deliveryCoordinatorID: "",
       date: new Date().toISOString().split("T")[0],
-      category: "",
     });
-    setSelectedBranch(null);
     setEditingId(null);
     setShowForm(false);
   };
@@ -340,7 +308,7 @@ const TruckAssignment = () => {
                   <Select
                     name="deliveryCoordinatorID"
                     value={formData.deliveryCoordinatorID}
-                    onChange={handleCoordinatorChange}
+                    onChange={handleInputChange}
                     required
                   >
                     <option value="">Choose coordinator...</option>
@@ -365,39 +333,6 @@ const TruckAssignment = () => {
                       <option key={driver._id} value={driver._id}>
                         {driver.firstName} {driver.lastName} ({driver.telephone}
                         )
-                      </option>
-                    ))}
-                  </Select>
-                </FormGroup>
-
-                <FormGroup>
-                  <Label>Branch</Label>
-                  <Input
-                    type="text"
-                    value={
-                      selectedBranch?.branchName || "Select coordinator first"
-                    }
-                    readOnly
-                    style={{
-                      backgroundColor: "#f5f5f5",
-                      cursor: "not-allowed",
-                      color: selectedBranch ? "#333" : "#999",
-                    }}
-                  />
-                </FormGroup>
-
-                <FormGroup>
-                  <Label>Food Category</Label>
-                  <Select
-                    name="category"
-                    value={formData.category}
-                    onChange={handleInputChange}
-                    required
-                  >
-                    <option value="">Choose category...</option>
-                    {categories.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat.charAt(0).toUpperCase() + cat.slice(1)}
                       </option>
                     ))}
                   </Select>
@@ -445,9 +380,7 @@ const TruckAssignment = () => {
             <AssignmentsTable>
               <TableHeader>
                 <HeaderCell>Truck</HeaderCell>
-                <HeaderCell>Coordinator</HeaderCell>
-                <HeaderCell>Branch</HeaderCell>
-                <HeaderCell>Category</HeaderCell>
+                <HeaderCell>Delivery Coordinator</HeaderCell>
                 <HeaderCell>Driver</HeaderCell>
                 <HeaderCell>Date</HeaderCell>
                 <HeaderCell>Status</HeaderCell>
@@ -462,26 +395,6 @@ const TruckAssignment = () => {
                     <TableCell>
                       {assignment.deliveryCoordinatorID?.firstName}{" "}
                       {assignment.deliveryCoordinatorID?.lastName}
-                    </TableCell>
-                    <TableCell>
-                      {assignment.branchID?.branchName || "N/A"}
-                    </TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        active={true}
-                        style={{
-                          background:
-                            assignment.category === "meat"
-                              ? "#e74c3c"
-                              : assignment.category === "fish"
-                              ? "#3498db"
-                              : assignment.category === "veg&spices"
-                              ? "#2ecc71"
-                              : "#f39c12",
-                        }}
-                      >
-                        {assignment.category || "N/A"}
-                      </StatusBadge>
                     </TableCell>
                     <TableCell>
                       {assignment.driverID

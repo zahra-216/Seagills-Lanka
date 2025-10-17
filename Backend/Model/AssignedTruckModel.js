@@ -18,20 +18,15 @@ const assignedTruckSchema = new mongoose.Schema(
       ref: "User",
     },
     date: { type: Date, required: true },
-
-    category: {
-      type: String,
-      enum: ["meat", "fish", "veg&spices", "fruits"],
-      required: true,
-    },
-    branchID: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Branch",
-      required: true,
-    },
   },
   { timestamps: true }
 );
+
+// Ensure uniqueness
+// assignedTruckSchema.index(
+//   { truckID: 1, driverID: 1, deliveryCoordinatorID: 1, date: 1 },
+//   { unique: true }
+// );
 
 // One truck per day
 assignedTruckSchema.index({ truckID: 1, date: 1 }, { unique: true });
@@ -39,7 +34,7 @@ assignedTruckSchema.index({ truckID: 1, date: 1 }, { unique: true });
 // One driver per day
 assignedTruckSchema.index({ driverID: 1, date: 1 }, { unique: true });
 
-// One delivery coordinator per day (only ONE category per day)
+// One delivery coordinator per day
 assignedTruckSchema.index(
   { deliveryCoordinatorID: 1, date: 1 },
   { unique: true }

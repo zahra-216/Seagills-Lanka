@@ -2,11 +2,8 @@
 const TruckRoute = require("../Model/TruckRouteModel");
 const Truck = require("../Model/TruckModel");
 const Route = require("../Model/RouteModel");
-const AssignedTruck = require("../Model/AssignedTruckModel");
-const { Preorder } = require("../Model/PreorderModel");
-const checkRouteMatch = require("../Utils/checkRouteMatch");
 
-// CREATE: Insert a new truck-route assignment and auto-assign preorders
+// CREATE: Insert a new truck-route assignment
 const createTruckRoute = async (req, res, next) => {
   try {
     const { truckID, routeID, date, startTime } = req.body;

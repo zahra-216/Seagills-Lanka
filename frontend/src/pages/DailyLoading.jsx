@@ -55,12 +55,9 @@ const DailyLoading = () => {
 
     return products.filter((product) => {
       const productCategory = product.category
-        ? product.category.replace(/\s+/g, "").toLowerCase().trim()
+        ? product.category.toLowerCase().trim()
         : "";
-      const selectedCategory = formData.truckCategory
-        .replace(/\s+/g, "")
-        .toLowerCase()
-        .trim();
+      const selectedCategory = formData.truckCategory.toLowerCase().trim();
       return productCategory === selectedCategory;
     });
   }, [formData.truckCategory, products]);
