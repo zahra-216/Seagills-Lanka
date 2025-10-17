@@ -112,9 +112,6 @@ app.use("/truck-routes", truckRouteRouter);
 app.use("/api/manage-stock", manageProductStockRoutes);
 app.use("/api/suppliers", supplierRoutes);
 
-app.use("/api/products", productRouter);
-app.use("/api/users", userRouter);
-
 app.use('/api/inventory', inventoryRoutes); // Use inventory routes
 
 

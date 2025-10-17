@@ -36,6 +36,7 @@ import AcceptRejectRequests from "./components/coordinator/AcceptRejectRequests"
 import CoordinatorNotifications from "./components/coordinator/CoordinatorNotifications";
 import RequestStatusCheck from "./components/customer/RequestStatusCheck";
 import AdminReports from "./components/admin/AdminReports";
+import Admin_Reports from "./pages/Admin_Reports";
 import PaymentIntegration from "./components/pos/PaymentIntegration";
 import RouteManagement from "./pages/RouteManagement"; // <-- import it
 import CloseTrip from "./pages/CloseTrip";
