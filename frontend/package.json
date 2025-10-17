@@ -12,10 +12,6 @@
     "axios": "^1.12.2",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "html2canvas": "^1.4.1",
-    "jsbarcode": "^3.12.1",
-    "jspdf": "^3.0.3",
-    "jspdf-autotable": "^5.0.2",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.544.0",
 
@@ -40,7 +36,6 @@
     "tailwind-merge": "^3.3.1",
 
   
-    "recharts": "^3.2.1",
     "web-vitals": "^2.1.4"
   },
   "scripts": {
