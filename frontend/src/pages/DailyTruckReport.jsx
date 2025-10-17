@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from "react";
 import styled, { createGlobalStyle } from "styled-components";
-import axios from "axios";
 import { jsPDF } from "jspdf";
 import "jspdf-autotable";
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
+import { reportAPI } from "../services/api";
 
 // Reset html/body margins for this component only
 const ResetGlobalStyle = createGlobalStyle`
@@ -20,35 +20,56 @@ const DailyTruckReport = () => {
   const [reportData, setReportData] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [displayDate, setDisplayDate] = useState("");
 
   // Fetch today's report
   useEffect(() => {
-    // Get today's date in Sri Lanka timezone (UTC+5:30)
-    const now = new Date();
-    const slTime = new Date(now.getTime() + 330 * 60 * 1000); // add 5:30 hours
-    const yyyy = slTime.getUTCFullYear();
-    const mm = String(slTime.getUTCMonth() + 1).padStart(2, "0");
-    const dd = String(slTime.getUTCDate()).padStart(2, "0");
-    const slDate = `${yyyy}-${mm}-${dd}`; // YYYY-MM-DD in Sri Lanka time
-
-    console.log("Fetching report for date:", slDate);
+    // FIX: Get LOCAL date, not UTC
+    const today = new Date();
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const localDate = `${year}-${month}-${day}`;
+    
+    setDisplayDate(localDate); // Store for display
+    console.log("📅 Fetching report for LOCAL date:", localDate);
 
     const fetchReport = async () => {
       try {
         setLoading(true);
-        console.log(`Making request to: http://localhost:5000/api/reports/daily/${slDate}`);
-        const res = await axios.get(
-          `http://localhost:5000/api/reports/daily/${slDate}`
-        );
-        console.log("API Response:", res.data);
+        setError(null);
+        
+        console.log(`🔄 Making request for: ${localDate}`);
+        const res = await reportAPI.getDailyTruckReport(localDate);
+        
+        console.log("✅ API Response:", res.data);
+        
         if (res.data.success) {
-          console.log("Report data:", res.data.report);
-          setReportData(res.data.report);
-          setError(null);
+          console.log("📊 Report data received:", res.data.report);
+          setReportData(res.data.report || []);
+        } else {
+          console.warn("⚠️ API returned success: false");
+          setReportData([]);
         }
       } catch (err) {
-        console.error("Failed to fetch report:", err);
-        setError(`Failed to fetch report data: ${err.message}`);
+        console.error("❌ Failed to fetch report:", err);
+        
+        // More detailed error logging
+        if (err.response) {
+          console.error("Backend error status:", err.response.status);
+          console.error("Backend error data:", err.response.data);
+          console.error("Full error object:", JSON.stringify(err.response.data, null, 2));
+          setError(
+            `Error: ${err.response.status} - ${err.response.data?.message || JSON.stringify(err.response.data)}`
+          );
+        } else if (err.request) {
+          console.error("No response received:", err.request);
+          setError("No response from server. Check if backend is running.");
+        } else {
+          console.error("Error:", err.message);
+          setError(`Failed: ${err.message}`);
+        }
+        
         setReportData([]);
       } finally {
         setLoading(false);
@@ -58,65 +79,59 @@ const DailyTruckReport = () => {
     fetchReport();
   }, []);
 
-  // Replace ONLY the downloadPDF function in DailyTruckReport.jsx with this:
+  const downloadPDF = () => {
+    try {
+      const autoTable = require("jspdf-autotable").default;
 
-const downloadPDF = () => {
-  try {
-    // Import autoTable plugin
-    const autoTable = require('jspdf-autotable').default;
-    
-    const doc = new jsPDF();
-    
-    // Apply the plugin
-    autoTable(doc, {
-      head: [
-        [
-          "Truck Number",
-          "Plate No",
-          "Colour",
-          "Status",
-          "Route",
-          "Start Time",
-          "Trip Status",
-        ]
-      ],
-      body: reportData.map((truck) => [
-        truck.truckNumber || "-",
-        truck.plateNo || "-",
-        truck.colour || "-",
-        truck.status || "-",
-        truck.route ? truck.route.replace(/→/g, "->") : "-",
-        truck.startTime || "-",
-        truck.tripStatus || "-",
-      ]),
-      startY: 30,
-      styles: {
-        font: "helvetica",
-        fontSize: 10,
-      },
-      headStyles: {
-        fillColor: [41, 128, 185],
-        textColor: 255,
-        fontStyle: "bold",
-      },
-    });
+      const doc = new jsPDF();
 
-    // Add header
-    doc.setFontSize(18);
-    doc.text("Seagills Lanka - Daily Truck Report", 14, 15);
+      autoTable(doc, {
+        head: [
+          [
+            "Truck Number",
+            "Plate No",
+            "Colour",
+            "Status",
+            "Route",
+            "Start Time",
+            "Trip Status",
+          ],
+        ],
+        body: reportData.map((truck) => [
+          truck.truckNumber || "-",
+          truck.plateNo || "-",
+          truck.colour || "-",
+          truck.status || "-",
+          truck.route ? truck.route.replace(/→/g, "->") : "-",
+          truck.startTime || "-",
+          truck.tripStatus || "-",
+        ]),
+        startY: 30,
+        styles: {
+          font: "helvetica",
+          fontSize: 10,
+        },
+        headStyles: {
+          fillColor: [41, 128, 185],
+          textColor: 255,
+          fontStyle: "bold",
+        },
+      });
 
-    // Date in top-right
-    const dateStr = new Date().toLocaleDateString();
-    doc.setFontSize(10);
-    doc.text(`Date: ${dateStr}`, 180, 10, { align: "right" });
+      doc.setFontSize(18);
+      doc.text("Seagills Lanka - Daily Truck Report", 14, 15);
 
-    doc.save(`SeagillsLanka_DailyTruckReport_${dateStr}.pdf`);
-    console.log("PDF generated successfully");
-  } catch (err) {
-    console.error("PDF download error:", err);
-    alert("Error generating PDF: " + err.message);
-  }
-};
+      const dateStr = new Date().toLocaleDateString();
+      doc.setFontSize(10);
+      doc.text(`Date: ${dateStr}`, 180, 10, { align: "right" });
+
+      doc.save(`SeagillsLanka_DailyTruckReport_${dateStr}.pdf`);
+      console.log("✅ PDF generated successfully");
+    } catch (err) {
+      console.error("❌ PDF download error:", err);
+      alert("Error generating PDF: " + err.message);
+    }
+  };
 
   return (
     <>
@@ -130,10 +145,30 @@ const downloadPDF = () => {
         </Header>
 
         <Content>
-          {loading && <LoadingMessage>Loading report data...</LoadingMessage>}
-          {error && <ErrorMessage>{error}</ErrorMessage>}
+          {loading && (
+            <LoadingMessage>
+              ⏳ Loading report data for {displayDate}...
+            </LoadingMessage>
+          )}
+          
+          {error && (
+            <>
+              <ErrorMessage>
+                <strong>❌ Error:</strong> {error}
+              </ErrorMessage>
+              <DebugInfo>
+                <p><strong>Troubleshooting:</strong></p>
+                <ul>
+                  <li>✓ Is your backend running on port 5000?</li>
+                  <li>✓ Have you created any truck assignments for today?</li>
+                  <li>✓ Check browser console (F12) for more details</li>
+                  <li>✓ Check backend logs for API errors</li>
+                </ul>
+              </DebugInfo>
+            </>
+          )}
 
-          {!loading && (
+          {!loading && !error && (
             <>
               <TableContainer>
                 <Table>
@@ -163,7 +198,9 @@ const downloadPDF = () => {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan="7">No trucks assigned for today</td>
+                        <td colSpan="7">
+                          ℹ️ No trucks assigned for today ({displayDate})
+                        </td>
                       </tr>
                     )}
                   </tbody>
@@ -233,16 +270,35 @@ const LoadingMessage = styled.div`
   text-align: center;
   padding: ${theme.spacing.xl};
   font-size: ${theme.typography.fontSize.md};
-  color: ${theme.colors.text};
+  color: ${theme.colors.textSecondary};
 `;
 
 const ErrorMessage = styled.div`
   background: #fee;
-  border: 1px solid #fcc;
+  border: 2px solid #fcc;
   color: #c33;
-  padding: ${theme.spacing.md};
+  padding: ${theme.spacing.lg};
   border-radius: ${theme.borderRadius.md};
-  text-align: center;
+  text-align: left;
+  font-family: monospace;
+  font-size: ${theme.typography.fontSize.sm};
+`;
+
+const DebugInfo = styled.div`
+  background: #f9f9f9;
+  border: 1px solid #ddd;
+  padding: ${theme.spacing.lg};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.sm};
+  
+  ul {
+    margin: 0;
+    padding-left: 20px;
+  }
+  
+  li {
+    margin: 8px 0;
+  }
 `;
 
 const TableContainer = styled.div`

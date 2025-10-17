@@ -386,6 +386,14 @@ function App() {
     </ProtectedRoute>
   }
 />
+<Route
+  path="/driver-map/:driverID"
+  element={
+    <ProtectedRoute allowedRoles={["TruckDriver"]}>
+      <DriverMap />
+    </ProtectedRoute>
+  }
+/>
 <Route path="/admin-reports/daily-truck" element={<DailyTruckReport />} />
 
         {/* Redirect unknown paths to Home */}
