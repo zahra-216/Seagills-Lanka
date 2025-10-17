@@ -75,9 +75,15 @@ export const authAPI = {
 
 // Trip Summary API
 export const tripSummaryAPI = {
+  getTripSummaryById: (id) => apiClient.get(`/trip-summaries/${id}`),
+  closeTripAndGenerateSummary: (data) =>
+    apiClient.post("/trip-summaries/close", data),
   closeTrip: (data) => apiClient.post("/trip-summaries/close", data),
-  getSummaryByTruckAndDate: (truckId, date) =>
+  getTripSummaryByTruckAndDate: (truckId, date) =>
     apiClient.get(`/trip-summaries/truck/${truckId}?date=${date}`),
+  getTripSummariesByCoordinator: (coordinatorId, params) =>
+    apiClient.get(`/trip-summaries/coordinator/${coordinatorId}`, { params }),
+  downloadTripReportPDF: (id) => apiClient.get(`/trip-summaries/${id}/pdf`),
 };
 
 // Assigned Truck API
@@ -240,6 +246,16 @@ export const enrouteOrderAPI = {
 // Payment API
 export const paymentAPI = {
   updatePayment: (id, data) => apiClient.patch(`/payments/${id}`, data),
+};
+
+// Coordinator Summary API
+export const coordinatorSummaryAPI = {
+  getDailySummary: (coordinatorId, date) => {
+    const dateParam = date || new Date().toISOString().split("T")[0];
+    return apiClient.get(
+      `/coordinator-summary/${coordinatorId}?date=${dateParam}`
+    );
+  },
 };
 
 // Export everything including apiClient and baseClient

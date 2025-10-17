@@ -12,8 +12,17 @@ import {
   FaPhone,
   FaDollarSign,
   FaTimes,
+  FaCheck,
+  FaChevronDown,
+  FaChevronUp,
 } from "react-icons/fa";
-import { enrouteOrderAPI, productAPI, assignedTruckAPI } from "../services/api";
+import {
+  enrouteOrderAPI,
+  productAPI,
+  assignedTruckAPI,
+  paymentAPI,
+  truckRouteAPI,
+} from "../services/api";
 import Modal from "../Component/Modal";
 
 const EnRouteOrders = () => {
@@ -24,6 +33,12 @@ const EnRouteOrders = () => {
   const [orders, setOrders] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [todayAssignment, setTodayAssignment] = useState(null);
+  const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState({
+    isOpen: false,
+    orderId: null,
+  });
+  const [runNotStartedModal, setRunNotStartedModal] = useState(false);
 
   const [formData, setFormData] = useState({
     customerLocation: "",
@@ -57,6 +72,39 @@ const EnRouteOrders = () => {
       document.body.style.paddingTop = "80px";
     };
   }, []);
+
+  useEffect(() => {
+    checkIfRunStarted();
+  }, []);
+
+  const checkIfRunStarted = async () => {
+    try {
+      const userStr = localStorage.getItem("user");
+      if (!userStr) {
+        navigate("/login");
+        return;
+      }
+
+      const user = JSON.parse(userStr);
+      const today = new Date().toISOString().split("T")[0];
+
+      const response = await assignedTruckAPI.getCoordinatorDailySchedule(
+        user.id,
+        today
+      );
+
+      if (response.data.success && response.data.schedule) {
+        const schedule = response.data.schedule;
+
+        // Check if trip has been started
+        if (!schedule.tripStartedAt) {
+          setRunNotStartedModal(true);
+        }
+      }
+    } catch (err) {
+      console.error("Error checking run status:", err);
+    }
+  };
 
   useEffect(() => {
     fetchData();
@@ -330,6 +378,53 @@ const EnRouteOrders = () => {
     setShowForm(false);
   };
 
+  const handleMarkDelivered = (orderId) => {
+    setConfirmDialog({
+      isOpen: true,
+      orderId: orderId,
+    });
+  };
+
+  const confirmMarkDelivered = async () => {
+    try {
+      const userStr = localStorage.getItem("user");
+      const user = JSON.parse(userStr);
+
+      console.log("📋 Sending payment update with:");
+      console.log("   Order ID:", confirmDialog.orderId);
+      console.log("   Payment Status:", "delivered");
+      console.log("   Coordinator ID:", user.id);
+
+      await paymentAPI.updatePayment(confirmDialog.orderId, {
+        paymentStatus: "Completed",
+        coordinatorID: user.id,
+      });
+
+      setModal({
+        isOpen: true,
+        type: "success",
+        title: "Order Delivered",
+        message: "Order marked as delivered successfully!",
+      });
+
+      setConfirmDialog({ isOpen: false, orderId: null });
+      fetchOrders();
+    } catch (err) {
+      console.error("❌ Full error response:", err.response?.data);
+      setModal({
+        isOpen: true,
+        type: "error",
+        title: "Error",
+        message:
+          err.response?.data?.message || "Failed to mark order as delivered",
+      });
+    }
+  };
+
+  const toggleProductsExpand = (orderId) => {
+    setExpandedOrderId(expandedOrderId === orderId ? null : orderId);
+  };
+
   const getStatusColor = (status) => {
     switch (status) {
       case "delivered":
@@ -346,12 +441,47 @@ const EnRouteOrders = () => {
   return (
     <PageContainer>
       <Modal
+        isOpen={runNotStartedModal}
+        onClose={() => {
+          setRunNotStartedModal(false);
+          navigate("/coordinator-dashboard");
+        }}
+        type="warning"
+        title="Run Not Started"
+        message="Please ensure the 'Start Daily Run' button was clicked on the dashboard before accessing en-route orders."
+      />
+
+      <Modal
         isOpen={modal.isOpen}
         onClose={() => setModal({ ...modal, isOpen: false })}
         type={modal.type}
         title={modal.title}
         message={modal.message}
       />
+
+      {/* Confirmation Dialog */}
+      {confirmDialog.isOpen && (
+        <ConfirmationDialogOverlay>
+          <ConfirmationDialogContent>
+            <DialogTitle>Confirm Delivery</DialogTitle>
+            <DialogMessage>
+              Are you sure you want to mark this order as delivered?
+            </DialogMessage>
+            <DialogButtonGroup>
+              <DialogConfirmButton onClick={confirmMarkDelivered}>
+                <FaCheck /> Yes, Mark Delivered
+              </DialogConfirmButton>
+              <DialogCancelButton
+                onClick={() =>
+                  setConfirmDialog({ isOpen: false, orderId: null })
+                }
+              >
+                Cancel
+              </DialogCancelButton>
+            </DialogButtonGroup>
+          </ConfirmationDialogContent>
+        </ConfirmationDialogOverlay>
+      )}
 
       <Header>
         <LogoSection onClick={() => navigate("/coordinator-dashboard")}>
@@ -598,6 +728,49 @@ const EnRouteOrders = () => {
                     {order.products?.length || 0} items
                   </ProductCount>
                   <PaymentBadge>{order.paymentMethod}</PaymentBadge>
+
+                  <ProductsToggle
+                    onClick={() => toggleProductsExpand(order._id)}
+                  >
+                    {expandedOrderId === order._id ? (
+                      <>
+                        <FaChevronUp /> Hide Products
+                      </>
+                    ) : (
+                      <>
+                        <FaChevronDown /> Show Products
+                      </>
+                    )}
+                  </ProductsToggle>
+
+                  {expandedOrderId === order._id && (
+                    <ProductsExpandedList>
+                      {order.products?.map((product, idx) => (
+                        <ExpandedProductItem key={idx}>
+                          <ExpandedProductName>
+                            {product.productID?.productName || "Product"}
+                          </ExpandedProductName>
+                          <ExpandedProductQty>
+                            {product.quantity} {product.unit}
+                          </ExpandedProductQty>
+                        </ExpandedProductItem>
+                      ))}
+                    </ProductsExpandedList>
+                  )}
+
+                  <DeliveredButton
+                    disabled={order.status === "Completed"}
+                    $delivered={order.status === "Completed"}
+                    onClick={() =>
+                      order.status !== "Completed" &&
+                      handleMarkDelivered(order._id)
+                    }
+                  >
+                    <FaCheck />
+                    {order.status === "Completed"
+                      ? "Delivered"
+                      : "Mark Delivered"}
+                  </DeliveredButton>
                 </OrderCard>
               ))}
             </OrdersGrid>
@@ -1122,6 +1295,7 @@ const ProductCount = styled.div`
 const PaymentBadge = styled.div`
   display: inline-block;
   margin-top: ${theme.spacing.sm};
+  margin-bottom: ${theme.spacing.lg};
   padding: ${theme.spacing.xs} ${theme.spacing.sm};
   background: ${theme.colors.secondary};
   color: ${theme.colors.textPrimary};
@@ -1141,6 +1315,172 @@ const ReadOnlySelect = styled.div`
   display: flex;
   align-items: center;
   font-weight: ${theme.typography.fontWeight.medium};
+`;
+
+const ProductsToggle = styled.button`
+  background: ${theme.colors.white};
+  color: ${theme.colors.textPrimary};
+  border: 1px solid ${theme.colors.border};
+  padding: ${theme.spacing.sm} ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.sm};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${theme.spacing.xs};
+  margin-top: ${theme.spacing.md};
+  margin-bottom: ${theme.spacing.md};
+  width: 100%;
+  transition: all ${theme.transitions.normal};
+
+  &:hover {
+    background: ${theme.colors.background};
+  }
+`;
+
+const ProductsExpandedList = styled.div`
+  background: ${theme.colors.background};
+  border-radius: ${theme.borderRadius.md};
+  padding: ${theme.spacing.md};
+  margin-bottom: ${theme.spacing.md};
+  border-left: 3px solid ${theme.colors.secondary};
+`;
+
+const ExpandedProductItem = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: ${theme.spacing.sm};
+  background: ${theme.colors.white};
+  border-radius: ${theme.borderRadius.md};
+  margin-bottom: ${theme.spacing.xs};
+  font-size: ${theme.typography.fontSize.sm};
+
+  &:last-child {
+    margin-bottom: 0;
+  }
+`;
+
+const ExpandedProductName = styled.div`
+  color: ${theme.colors.textPrimary};
+  font-weight: ${theme.typography.fontWeight.medium};
+  flex: 1;
+`;
+
+const ExpandedProductQty = styled.div`
+  color: ${theme.colors.textSecondary};
+  font-size: ${theme.typography.fontSize.xs};
+  background: ${theme.colors.background};
+  padding: ${theme.spacing.xs} ${theme.spacing.sm};
+  border-radius: ${theme.borderRadius.md};
+`;
+
+const DeliveredButton = styled.button`
+  width: 100%;
+  background: ${(props) => (props.$delivered ? "#E0E0E0" : "#4CAF50")};
+  color: ${(props) => (props.$delivered ? "#757575" : "white")};
+  border: none;
+  padding: ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: ${(props) => (props.$delivered ? "not-allowed" : "pointer")};
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${theme.spacing.sm};
+  transition: all ${theme.transitions.normal};
+  margin-top: ${theme.spacing.md};
+
+  &:hover:not(:disabled) {
+    background: #45a049;
+    transform: translateY(-2px);
+    box-shadow: 0 2px 8px ${theme.colors.shadow};
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+  }
+`;
+
+const ConfirmationDialogOverlay = styled.div`
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+`;
+
+const ConfirmationDialogContent = styled.div`
+  background: ${theme.colors.white};
+  border-radius: ${theme.borderRadius.xl};
+  padding: ${theme.spacing.xl};
+  box-shadow: 0 4px 16px ${theme.colors.shadowMedium};
+  max-width: 400px;
+  width: 90%;
+`;
+
+const DialogTitle = styled.h3`
+  color: ${theme.colors.textPrimary};
+  font-size: ${theme.typography.fontSize.lg};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  margin: 0 0 ${theme.spacing.md} 0;
+`;
+
+const DialogMessage = styled.p`
+  color: ${theme.colors.textSecondary};
+  font-size: ${theme.typography.fontSize.base};
+  margin: 0 0 ${theme.spacing.lg} 0;
+  line-height: 1.5;
+`;
+
+const DialogButtonGroup = styled.div`
+  display: flex;
+  gap: ${theme.spacing.md};
+`;
+
+const DialogConfirmButton = styled.button`
+  flex: 1;
+  background: #4caf50;
+  color: white;
+  border: none;
+  padding: ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: ${theme.spacing.sm};
+  transition: all ${theme.transitions.normal};
+
+  &:hover {
+    background: #45a049;
+    transform: translateY(-2px);
+  }
+`;
+
+const DialogCancelButton = styled.button`
+  flex: 1;
+  background: ${theme.colors.background};
+  color: ${theme.colors.textPrimary};
+  border: 1px solid ${theme.colors.border};
+  padding: ${theme.spacing.md};
+  border-radius: ${theme.borderRadius.md};
+  font-weight: ${theme.typography.fontWeight.semibold};
+  cursor: pointer;
+  transition: all ${theme.transitions.normal};
+
+  &:hover {
+    background: ${theme.colors.textSecondary};
+    color: white;
+  }
 `;
 
 export default EnRouteOrders;

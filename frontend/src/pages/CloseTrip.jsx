@@ -44,6 +44,8 @@ const CloseTrip = () => {
     message: "",
   });
 
+  const [runNotStartedModal, setRunNotStartedModal] = useState(false);
+
   useEffect(() => {
     document.body.style.paddingTop = "0";
     return () => {
@@ -238,6 +240,17 @@ const CloseTrip = () => {
       pageSubtitle="Submit final details to officially close today's run"
       icon={<FaLock />}
     >
+      <Modal
+        isOpen={runNotStartedModal}
+        onClose={() => {
+          setRunNotStartedModal(false);
+          navigate("/coordinator-dashboard");
+        }}
+        type="warning"
+        title="Run Not Started"
+        message="Please ensure the 'Start Daily Run' button was clicked on the dashboard before closing the trip."
+      />
+
       <Modal
         isOpen={modal.isOpen}
         onClose={() => setModal({ ...modal, isOpen: false })}

@@ -9,6 +9,9 @@ import {
   dailyLoadingAPI,
   authAPI,
   truckRouteAPI,
+  coordinatorSummaryAPI,
+  preorderAPI,
+  tripSummaryAPI,
 } from "../services/api";
 
 // Import Reusable Components
@@ -40,7 +43,7 @@ const CoordinatorDashboard = () => {
       route: "Not Assigned",
       driver: "Not Assigned",
       time: "Not Scheduled",
-      scheduledStartTime: "Not Set", // NEW
+      scheduledStartTime: "Not Set",
       truckId: null,
     },
     summary: {
@@ -49,7 +52,15 @@ const CoordinatorDashboard = () => {
       revenue: 0,
     },
     tripStatus: "not_assigned",
-    runStarted: false, // NEW: Track if "Start Daily Run" was clicked
+    runStarted: false,
+  });
+
+  // NEW STATUS STATES
+  const [statusData, setStatusData] = useState({
+    dailyLoadingCompleted: false,
+    preordersExist: false,
+    preordersVerified: false,
+    loadingCheckInProgress: true,
   });
 
   // --- Side Effects and Lifecycle ---
@@ -132,11 +143,10 @@ const CoordinatorDashboard = () => {
           currentTripStatus = "scheduled";
         }
 
-        // --- SET FINAL DASHBOARD DATA ---
         setDashboardData((prev) => ({
           ...prev,
           assignment: {
-            truck: dailySchedule.truck || "Assigned (Schedule Missing)",
+            truck: dailySchedule.truck || "No Truck Assigned",
             route: formattedRoute,
             driver: dailySchedule.driver || "No Driver Assigned",
             time: dailySchedule.startTime
@@ -146,40 +156,33 @@ const CoordinatorDashboard = () => {
                     : " (Run Pending)"
                 }`
               : "No Time Set",
-            scheduledStartTime: dailySchedule.startTime || "Not Set", // NEW
+            scheduledStartTime: dailySchedule.startTime || "Not Set",
             truckId: currentTruckId,
           },
           tripStatus: currentTripStatus,
           runStarted: runStarted,
         }));
 
-        // --- Loading/Summary Data Logic ---
-        if (
-          loadingResponse.data.success &&
-          loadingResponse.data.loadings.length > 0
-        ) {
-          const myLoading = loadingResponse.data.loadings.find(
-            (l) => l.coordinatorID?._id === coordinatorId
+        // NEW: Fetch status data for daily loading and preorders
+        await fetchStatusData(currentTruckId, today);
+
+        // Fetch real summary data
+        try {
+          const summaryResponse = await coordinatorSummaryAPI.getDailySummary(
+            coordinatorId,
+            today
           );
 
-          if (myLoading) {
-            const totalPreorders =
-              myLoading.loadedPreorderProducts?.length || 0;
-            const completedOrders =
-              myLoading.status === "completed" ? totalPreorders : 0;
-
+          if (summaryResponse.data.success) {
             setDashboardData((prev) => ({
               ...prev,
-              summary: {
-                completed: completedOrders,
-                total: totalPreorders,
-                revenue: 125000.0,
-              },
+              summary: summaryResponse.data.summary,
             }));
           }
+        } catch (summaryError) {
+          console.error("Error fetching summary:", summaryError);
         }
       } else {
-        // No Assignment or Schedule found
         setDashboardData((prev) => ({
           ...prev,
           assignment: {
@@ -202,6 +205,42 @@ const CoordinatorDashboard = () => {
       );
     } finally {
       setLoading(false);
+    }
+  };
+
+  const fetchStatusData = async (truckId, date) => {
+    try {
+      setStatusData((prev) => ({ ...prev, loadingCheckInProgress: true }));
+
+      // Check if daily loading is completed
+      const loadingResponse = await dailyLoadingAPI
+        .getLoadingsByTruck(truckId)
+        .catch(() => ({ data: { loadings: [] } }));
+
+      const todayLoading = (loadingResponse.data.loadings || []).find(
+        (loading) => loading.date && loading.date.split("T")[0] === date
+      );
+
+      // Check if preorders exist and their verification status
+      const preorderResponse = await preorderAPI
+        .getPreordersByTruck(truckId, date)
+        .catch(() => ({ data: { preorders: [] } }));
+
+      const preorders = preorderResponse.data.preorders || [];
+      const preordersExist = preorders.length > 0;
+      const allPreordersVerified = preordersExist
+        ? preorders.every((p) => p.orderStatus === "verified")
+        : true; // If no preorders, consider it verified
+
+      setStatusData({
+        dailyLoadingCompleted: !!todayLoading,
+        preordersExist: preordersExist,
+        preordersVerified: allPreordersVerified,
+        loadingCheckInProgress: false,
+      });
+    } catch (err) {
+      console.error("Error fetching status data:", err);
+      setStatusData((prev) => ({ ...prev, loadingCheckInProgress: false }));
     }
   };
 
@@ -228,7 +267,6 @@ const CoordinatorDashboard = () => {
 
       if (response.data.success) {
         alert("Daily run started successfully!");
-        // Refresh dashboard to show updated status
         await fetchDashboardData();
       }
     } catch (err) {
@@ -247,7 +285,7 @@ const CoordinatorDashboard = () => {
     navigate("/login");
   };
 
-  const handleActionClick = (path) => {
+  const handleActionClick = async (path) => {
     // Check for trip assignment
     if (!dashboardData.assignment.truckId) {
       alert(
@@ -256,7 +294,41 @@ const CoordinatorDashboard = () => {
       return;
     }
 
-    // Logic for Closing the Trip
+    // Daily Loading can only be completed after preorders are verified (if any exist)
+    if (path === "/coordinator/daily-loading") {
+      if (statusData.preordersExist && !statusData.preordersVerified) {
+        alert(
+          "Please verify all pre-orders first before completing daily loading."
+        );
+        return;
+      }
+      navigate(path);
+      return;
+    }
+
+    // Start Daily Run button can be clicked only after daily loading is completed
+    if (
+      path === "/coordinator/en-route-orders" ||
+      path === "/coordinator/pre-orders" ||
+      path === "/coordinator/record-incident"
+    ) {
+      if (!statusData.dailyLoadingCompleted) {
+        alert("Please complete daily loading first.");
+        return;
+      }
+
+      if (!dashboardData.runStarted) {
+        alert(
+          "Please start the daily run first by clicking the 'Start Daily Run' button."
+        );
+        return;
+      }
+
+      navigate(path);
+      return;
+    }
+
+    // Close trip can only be opened if daily run is started
     if (path === "/coordinator/close-trip") {
       if (dashboardData.tripStatus === "completed") {
         alert(
@@ -276,7 +348,13 @@ const CoordinatorDashboard = () => {
       return;
     }
 
-    // Logic for viewing the Report
+    // Verify Pre-Orders page
+    if (path === "/coordinator/verify-orders") {
+      navigate(path);
+      return;
+    }
+
+    // Trip Report - Fetch the trip summary and navigate with ID
     if (path === "/coordinator/trip-report") {
       if (dashboardData.tripStatus !== "completed") {
         alert(
@@ -284,11 +362,29 @@ const CoordinatorDashboard = () => {
         );
         return;
       }
-      navigate(path);
+
+      try {
+        const today = new Date().toISOString().split("T")[0];
+        const response = await tripSummaryAPI.getTripSummaryByTruckAndDate(
+          dashboardData.assignment.truckId,
+          today
+        );
+
+        if (response.data.tripSummary && response.data.tripSummary._id) {
+          navigate(`/trip-report/${response.data.tripSummary._id}`);
+        } else {
+          alert("Trip summary not found. Please try again.");
+        }
+      } catch (err) {
+        alert(
+          "Error loading trip report: " + err.response?.data?.message ||
+            err.message
+        );
+      }
       return;
     }
 
-    // Default action: Allow all other actions
+    // Default action
     navigate(path);
   };
 
@@ -303,6 +399,30 @@ const CoordinatorDashboard = () => {
     second: "2-digit",
     hour12: true,
   });
+
+  // Helper function to determine if Start Daily Run button should be enabled
+  const isStartDailyRunDisabled = () => {
+    return (
+      !statusData.dailyLoadingCompleted ||
+      dashboardData.runStarted ||
+      startingRun ||
+      statusData.loadingCheckInProgress
+    );
+  };
+
+  // Helper function to get Start Daily Run button tooltip/message
+  const getStartDailyRunMessage = () => {
+    if (statusData.loadingCheckInProgress) {
+      return "Loading status...";
+    }
+    if (!statusData.dailyLoadingCompleted) {
+      return "Complete daily loading first";
+    }
+    if (dashboardData.runStarted) {
+      return "Daily run already started";
+    }
+    return "Start Daily Run";
+  };
 
   // --- Render Functions ---
   if (loading) {
@@ -344,14 +464,37 @@ const CoordinatorDashboard = () => {
           scheduledStartTime={dashboardData.assignment.scheduledStartTime}
         />
 
+        {/* Status Information */}
+        <StatusInfoSection>
+          <StatusItem $completed={statusData.preordersVerified}>
+            <StatusIndicator $completed={statusData.preordersVerified} />
+            <StatusText>
+              {statusData.preordersExist
+                ? statusData.preordersVerified
+                  ? "✓ Pre-orders Verified"
+                  : "⚠ Pre-orders Pending Verification"
+                : "- No Pre-orders Today"}
+            </StatusText>
+          </StatusItem>
+          <StatusItem $completed={statusData.dailyLoadingCompleted}>
+            <StatusIndicator $completed={statusData.dailyLoadingCompleted} />
+            <StatusText>
+              {statusData.dailyLoadingCompleted
+                ? "✓ Daily Loading Completed"
+                : "⚠ Daily Loading Pending"}
+            </StatusText>
+          </StatusItem>
+        </StatusInfoSection>
+
         {/* Start Daily Run Button */}
         {dashboardData.tripStatus !== "not_assigned" &&
           dashboardData.tripStatus !== "completed" && (
             <StartRunSection>
               <StartRunButton
                 onClick={handleStartDailyRun}
-                disabled={dashboardData.runStarted || startingRun}
+                disabled={isStartDailyRunDisabled()}
                 $started={dashboardData.runStarted}
+                title={getStartDailyRunMessage()}
               >
                 {startingRun ? (
                   "Starting..."
@@ -365,6 +508,11 @@ const CoordinatorDashboard = () => {
                   </>
                 )}
               </StartRunButton>
+              {!statusData.dailyLoadingCompleted && (
+                <StartRunNote $disabled={true}>
+                  Daily loading must be completed before starting the run.
+                </StartRunNote>
+              )}
               {dashboardData.runStarted && (
                 <StartRunNote>
                   Run started successfully. You can now proceed with deliveries
@@ -383,7 +531,7 @@ const CoordinatorDashboard = () => {
                 icon={action.icon}
                 title={action.title}
                 onClick={() => handleActionClick(action.path)}
-                gradient={action.gradient}
+                color={action.color}
               />
             ))}
           </ActionsGrid>
@@ -395,7 +543,7 @@ const CoordinatorDashboard = () => {
   );
 };
 
-// Styled Components for the Main Layout
+// Styled Components
 const DashboardContainer = styled.div`
   min-height: 100vh;
   background: ${theme.colors.background};
@@ -454,7 +602,6 @@ const TimeText = styled.span`
   font-weight: ${theme.typography.fontWeight.medium};
 `;
 
-// NEW: Status Banner
 const StatusBanner = styled.div`
   background: ${(props) =>
     props.$type === "success"
@@ -476,7 +623,39 @@ const StatusBanner = styled.div`
   }
 `;
 
-// NEW: Start Run Section
+const StatusInfoSection = styled.div`
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: ${theme.spacing.md};
+  margin-bottom: ${theme.spacing.xl};
+`;
+
+const StatusItem = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.md};
+  padding: ${theme.spacing.md} ${theme.spacing.lg};
+  background: ${theme.colors.white};
+  border-radius: ${theme.borderRadius.lg};
+  border-left: 4px solid
+    ${(props) => (props.$completed ? "#4CAF50" : "#FF9800")};
+  box-shadow: 0 2px 8px ${theme.colors.shadow};
+`;
+
+const StatusIndicator = styled.div`
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: ${(props) => (props.$completed ? "#4CAF50" : "#FF9800")};
+  flex-shrink: 0;
+`;
+
+const StatusText = styled.span`
+  color: ${theme.colors.textPrimary};
+  font-weight: ${theme.typography.fontWeight.medium};
+  font-size: ${theme.typography.fontSize.base};
+`;
+
 const StartRunSection = styled.div`
   margin-bottom: ${theme.spacing.xl};
   display: flex;
@@ -488,8 +667,8 @@ const StartRunSection = styled.div`
 const StartRunButton = styled.button`
   background: ${(props) =>
     props.$started
-      ? "linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)" // Keep green when started
-      : "linear-gradient(135deg, ${theme.colors.primary} 0%, ${theme.colors.secondary} 100%)"} !important; // Use primary gradient
+      ? "linear-gradient(135deg, #4caf50 0%, #66bb6a 100%)"
+      : "linear-gradient(135deg, #FF5722 0%, #FF7043 100%)"};
   color: ${theme.colors.white};
   border: none;
   padding: ${theme.spacing.lg} ${theme.spacing.xl};
@@ -515,7 +694,7 @@ const StartRunButton = styled.button`
 `;
 
 const StartRunNote = styled.p`
-  color: ${theme.colors.success};
+  color: ${(props) => (props.$disabled ? "#FF9800" : "#4CAF50")};
   font-size: ${theme.typography.fontSize.sm};
   font-weight: ${theme.typography.fontWeight.medium};
   text-align: center;

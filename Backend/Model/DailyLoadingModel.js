@@ -12,7 +12,7 @@ const dailyLoadingSchema = new Schema(
     },
     category: {
       type: String,
-      enum: ["fish", "meat", "veg & spices", "fruits"],
+      enum: ["fish", "meat", "veg&spices", "fruits"],
       required: true,
     },
     date: { type: Date, required: true },

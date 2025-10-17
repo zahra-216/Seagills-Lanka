@@ -23,6 +23,7 @@ const RecordIncident = () => {
   const [loading, setLoading] = useState(true);
   const [assignment, setAssignment] = useState(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [runNotStartedModal, setRunNotStartedModal] = useState(false);
 
   const [formData, setFormData] = useState({
     incidentType: INCIDENT_TYPE_OPTIONS[0],
@@ -86,6 +87,11 @@ const RecordIncident = () => {
           truckPlate: schedule.truck,
           driverName: schedule.driver,
         });
+
+        // ADD THIS CHECK HERE - in the success path
+        if (!schedule.tripStartedAt) {
+          setRunNotStartedModal(true);
+        }
       } else {
         setModal({
           isOpen: true,
@@ -196,6 +202,17 @@ const RecordIncident = () => {
       pageSubtitle="Report breakdowns, delays, or accidents during the run"
       icon={<FaExclamationTriangle />}
     >
+      <Modal
+        isOpen={runNotStartedModal}
+        onClose={() => {
+          setRunNotStartedModal(false);
+          navigate("/coordinator-dashboard");
+        }}
+        type="warning"
+        title="Run Not Started"
+        message="Please ensure the 'Start Daily Run' button was clicked on the dashboard before recording an incident."
+      />
+
       <Modal
         isOpen={modal.isOpen}
         onClose={() => setModal({ ...modal, isOpen: false })}

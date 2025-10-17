@@ -4,7 +4,12 @@ import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
 import theme from "../styles/theme";
 import Modal from "../Component/Modal";
-import { truckAPI, userAPI } from "../services/api";
+import {
+  truckAPI,
+  userAPI,
+  preorderAPI,
+  enrouteOrderAPI,
+} from "../services/api";
 import { quickActions } from "../features/admin/AdminQuickActionsData";
 import Header from "../Component/Layout/Header";
 import LoadingState from "../Component/common/LoadingState";
@@ -18,14 +23,16 @@ const AdminDashboard = () => {
 
   // Dashboard state, which will be passed down to StatsGrid
   const [dashboardData, setDashboardData] = useState({
-    totalOrders: 1200, // Placeholder
-    ordersChange: "+15%", // Placeholder
+    preOrders: 0,
+    preOrdersChange: "+0%",
+    enrouteOrders: 0,
+    enrouteOrdersChange: "+0%",
     totalTrucks: 0,
     trucksChange: "+0%",
     coordinators: 0,
     coordinatorsChange: "+0%",
-    totalRevenue: 540000, // Placeholder
-    revenueChange: "-5%", // Placeholder
+    drivers: 0,
+    driversChange: "+0%",
   });
 
   const [modal, setModal] = useState({
@@ -39,19 +46,30 @@ const AdminDashboard = () => {
   const fetchDashboardData = async () => {
     setLoading(true);
     try {
-      const [trucksRes, coordinatorsRes] = await Promise.all([
-        truckAPI.getAllTrucks(),
-        userAPI.getAllDeliveryCoordinators(),
-      ]);
+      const [trucksRes, coordinatorsRes, driversRes, preordersRes, enrouteRes] =
+        await Promise.all([
+          truckAPI.getAllTrucks(),
+          userAPI.getAllDeliveryCoordinators(),
+          userAPI.getUsersByRole("truck_driver"),
+          preorderAPI.getAllPreorders(),
+          enrouteOrderAPI.getAllOrders(),
+        ]);
 
       const truckCount = trucksRes.data.length;
-      // Assuming coordinatorsRes.data is { count: N, coordinators: [...] }
       const coordinatorCount = coordinatorsRes.data.count || 0;
+      const driverCount = driversRes.data.length;
+
+      // Count preorders and enroute orders
+      const preOrderCount = preordersRes.data.length;
+      const enrouteOrderCount = enrouteRes.data.length;
 
       setDashboardData((prevData) => ({
         ...prevData,
         totalTrucks: truckCount,
         coordinators: coordinatorCount,
+        drivers: driverCount,
+        preOrders: preOrderCount,
+        enrouteOrders: enrouteOrderCount,
       }));
     } catch (error) {
       console.error("Error fetching dashboard data:", error);

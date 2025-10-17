@@ -2,10 +2,14 @@
 const express = require("express");
 const router = express.Router();
 const tripClosureController = require("../Controller/TripClosureController");
+const tripReportPDFController = require("../Controller/TripReportPDFController");
 
 // POST /api/trip-summaries/close
 // POST /close - Close trip and generate summary
 router.post("/close", tripClosureController.closeTripAndGenerateSummary);
+
+// GET /api/trip-summaries/:id/pdf - Generate and download trip report as PDF
+router.get("/:id/pdf", tripReportPDFController.generateTripReportPDF);
 
 // GET /api/trip-summaries/
 // GET / - Get all summaries with filters

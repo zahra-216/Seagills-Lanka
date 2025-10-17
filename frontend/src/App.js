@@ -39,6 +39,7 @@ import RouteManagement from "./pages/RouteManagement"; // <-- import it
 import CloseTrip from "./pages/CloseTrip";
 import Admin_Reports from "./pages/Admin_Reports";
 import CategoryDefaultStockManagement from "./pages/CategoryDefaultStockManagement";
+import TripReport from "./pages/TripReport";
 
 // Maps
 import DriverMap from "./components/DriverMap";
@@ -229,10 +230,10 @@ function App() {
           }
         />
         <Route
-          path="/trip-report"
+          path="/trip-report/:tripSummaryId"
           element={
             <ProtectedRoute allowedRoles={["DeliveryCoordinator"]}>
-              <div>Trip Report View</div>
+              <TripReport />
             </ProtectedRoute>
           }
         />

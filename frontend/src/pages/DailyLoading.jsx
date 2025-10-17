@@ -327,6 +327,14 @@ const DailyLoading = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
+    console.log("🚚 Data to be sent to backend:", {
+      truckID: formData.truckID,
+      coordinatorID: formData.coordinatorID,
+      date: formData.date,
+      truckCategory: formData.truckCategory,
+      defaultStockItems: fixedStockItems,
+    });
+
     if (
       !formData.truckID ||
       !formData.coordinatorID ||
@@ -353,6 +361,7 @@ const DailyLoading = () => {
 
     try {
       setLoading(true);
+
       const dataToSend = {
         truckID: formData.truckID,
         coordinatorID: formData.coordinatorID,
@@ -364,6 +373,9 @@ const DailyLoading = () => {
           unit: item.unit,
         })),
       };
+
+      // 👇 Log final payload before request
+      console.log("📦 Final payload:", dataToSend);
 
       const response = await dailyLoadingAPI.createLoading(dataToSend);
 

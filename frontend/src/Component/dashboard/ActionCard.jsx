@@ -6,9 +6,7 @@ import theme from "../../styles/theme";
 const ActionCard = ({ icon, title, onClick, color, gradient }) => {
   return (
     <CardContainer onClick={onClick}>
-      <ActionIcon color={color} $gradient={gradient}>
-        {" "}
-        {/* Use $ to denote transient props */}
+      <ActionIcon $color={color} $gradient={gradient}>
         {icon}
       </ActionIcon>
       <ActionTitle>{title}</ActionTitle>
@@ -35,9 +33,12 @@ const CardContainer = styled.div`
 const ActionIcon = styled.div`
   width: 64px;
   height: 64px;
-  /* Use the gradient if passed, otherwise fall back to the solid color prop */
   background: ${(props) =>
-    props.$gradient || props.color || theme.colors.primary};
+    props.$gradient
+      ? props.$gradient
+      : props.$color
+      ? `linear-gradient(135deg, ${props.$color} 0%, ${props.$color}cc 100%)`
+      : theme.colors.primary};
   color: ${theme.colors.white};
   border-radius: ${theme.borderRadius.lg};
   display: flex;

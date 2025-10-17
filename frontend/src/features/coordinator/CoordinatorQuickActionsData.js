@@ -11,57 +11,54 @@ import {
 } from "react-icons/fa";
 import theme from "../../styles/theme"; // Import theme
 
-// Define the custom gradient for all coordinator actions
-const COORDINATOR_GRADIENT = `linear-gradient(135deg, ${theme.colors.primary} 0%, ${theme.colors.secondary} 100%)`;
-
 export const actionCards = [
+  {
+    icon: <FaClipboardCheck />,
+    title: "Verify Pre-Orders",
+    description: "Verify and confirm orders",
+    path: "/verify-orders",
+    color: "#FFA726",
+  },
   {
     icon: <FaTruckLoading />,
     title: "Daily Loading",
     description: "Record products loaded for delivery",
     path: "/daily-loading",
-    gradient: COORDINATOR_GRADIENT,
-  },
-  {
-    icon: <FaClipboardCheck />,
-    title: "Verify Orders",
-    description: "Verify and confirm orders",
-    path: "/verify-orders",
-    gradient: COORDINATOR_GRADIENT,
-  },
-  {
-    icon: <FaExclamationTriangle />,
-    title: "Record Incident",
-    description: "Report breakdowns, delays, or accidents",
-    path: "/record-incident",
-    gradient: COORDINATOR_GRADIENT,
-  },
-  {
-    icon: <FaLock />,
-    title: "Close Trip",
-    description: "Submit final deliveries, payments, and close the run",
-    path: "/close-trip",
-    gradient: COORDINATOR_GRADIENT,
-  },
-  {
-    icon: <FaFileAlt />,
-    title: "Trip Report",
-    description: "Generate and review the final trip summary report",
-    path: "/trip-report",
-    gradient: COORDINATOR_GRADIENT,
+    color: theme.colors.primary,
   },
   {
     icon: <FaTruck />,
     title: "En Route Orders",
     description: "Track orders in transit",
     path: "/en-route-orders",
-    gradient: COORDINATOR_GRADIENT,
+    color: "#673AB7",
   },
   {
     icon: <FaDollarSign />,
-    title: "Update Payments",
+    title: "Pre Orders",
     description: "Record payment information",
     path: "/update-payments",
-    gradient: COORDINATOR_GRADIENT,
+    color: "#66BB6A",
+  },
+  {
+    icon: <FaExclamationTriangle />,
+    title: "Record Incident",
+    description: "Report breakdowns, delays, or accidents",
+    path: "/record-incident",
+    color: "#AB47BC",
+  },
+  {
+    icon: <FaLock />,
+    title: "Close Trip",
+    description: "Submit final deliveries, payments, and close the run",
+    path: "/close-trip",
+    color: "#FF5722",
+  },
+  {
+    icon: <FaFileAlt />,
+    title: "Trip Report",
+    description: "Generate and review the final trip summary report",
+    path: "/coordinator/trip-report",
+    color: "#00BCD4",
   },
 ];

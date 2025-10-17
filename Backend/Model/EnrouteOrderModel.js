@@ -38,7 +38,14 @@ const enrouteOrderSchema = new Schema(
     },
     status: {
       type: String,
-      enum: ["pending", "delivered", "failed"],
+      enum: [
+        "pending",
+        "Pending",
+        "delivered",
+        "Completed",
+        "failed",
+        "Failed",
+      ],
       default: "pending",
     },
     lastUpdated: { type: Date, default: Date.now },
@@ -58,7 +65,14 @@ const enrouteOrderSchema = new Schema(
     totalAmount: { type: Number, default: 0 },
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid", "failed"],
+      enum: [
+        "pending",
+        "Pending",
+        "delivered",
+        "Completed",
+        "failed",
+        "Failed",
+      ],
       default: "pending",
     },
     billNumber: { type: String },

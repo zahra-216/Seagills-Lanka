@@ -102,12 +102,12 @@ const closeTripAndGenerateSummary = async (req, res) => {
       date: { $gte: startOfDay, $lte: endOfDay },
     });
 
-    deliveryStats.totalEnrouteOrders = enrouteOrders.length;
     deliveryStats.deliveredEnrouteOrders = enrouteOrders.filter(
-      (o) => o.status === "delivered"
+      (o) => o.status === "Completed"
     ).length;
+
     deliveryStats.pendingEnrouteOrders = enrouteOrders.filter(
-      (o) => o.status === "pending"
+      (o) => o.status === "Pending"
     ).length;
 
     // 5. Calculate payment summary

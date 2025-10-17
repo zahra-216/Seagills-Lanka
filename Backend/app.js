@@ -1,5 +1,4 @@
 // Backend/app.js
-// Combined version: mine + incoming
 
 // Dependencies
 const express = require("express");
@@ -24,7 +23,7 @@ const app = express();
 app.use(
   cors({
     origin: "http://localhost:3000",
-    methods: ["GET", "POST", "PUT", "DELETE"],
+    methods: ["GET", "POST", "PATCH", "PUT", "DELETE"],
     credentials: true,
   })
 );
@@ -56,6 +55,7 @@ const incidentRouter = require("./Route/IncidentRoute");
 const tripSummaryRouter = require("./Route/TripSummaryRoute");
 const orsRoute = require("./Route/ORSRoute"); // OpenRouteService
 const categoryDefaultStockRoutes = require("./Route/CategoryDefaultStockRoute");
+const coordinatorSummaryRouter = require("./Route/CoordinatorSummaryRoute");
 
 // Mount routers
 app.use("/api/users", userRoutes);
@@ -76,6 +76,7 @@ app.use("/api/incidents", incidentRouter);
 app.use("/api/trip-summaries", tripSummaryRouter);
 app.use("/api/route", orsRoute);
 app.use("/api/category-default-stock", categoryDefaultStockRoutes);
+app.use("/api/coordinator-summary", coordinatorSummaryRouter);
 
 // ------------------------
 // Routes
