@@ -3,6 +3,8 @@ const AssignedTruck = require("../Model/AssignedTruckModel");
 const TruckRoute = require("../Model/TruckRouteModel");
 const Truck = require("../Model/TruckModel");
 const Route = require("../Model/RouteModel");
+const { Preorder } = require("../Model/PreorderModel");
+const checkRouteMatch = require("../Utils/checkRouteMatch");
 
 // CREATE: Insert a new truck-route assignment
 const createTruckRoute = async (req, res, next) => {
@@ -49,6 +51,8 @@ const createTruckRoute = async (req, res, next) => {
     endOfDay.setHours(23, 59, 59, 999);
 
     try {
+      console.log(`🔍 Checking for existing preorders to auto-assign...`);
+
       // Find truck assignment record for this day
       const assignment = await AssignedTruck.findOne({
         truckID,
@@ -57,6 +61,9 @@ const createTruckRoute = async (req, res, next) => {
 
       // No assignment found: respond success without auto-assignment
       if (!assignment) {
+        console.log(
+          `⚠️ No truck assignment found for this date. Auto-assignment will happen when truck is assigned.`
+        );
         return res.status(201).json({
           message:
             "TruckRoute created successfully (no assignment found for auto-assignment)",
@@ -67,29 +74,41 @@ const createTruckRoute = async (req, res, next) => {
       const { branchID, category, deliveryCoordinatorID } = assignment;
       const normalizedCategory = category.replace(/\s+/g, "").toLowerCase();
 
+      console.log(`✓ Found assignment for category: ${category}`);
+
       // Find matching preorders for this date and branch
+      // 🔥 FIXED: categories is a string, assignedTruck is a single object
       const preorders = await Preorder.find({
         branchID,
         deliveryDate: { $gte: startOfDay, $lte: endOfDay },
         orderStatus: { $in: ["pending", "assigned"] },
       });
 
+      console.log(
+        `📦 Found ${preorders.length} total preorders for this branch and date`
+      );
+
       // Filter by matching category and not already assigned
-      const matchingPreorders = preorders
-        .filter((preorder) =>
-          preorder.categories.some(
-            (cat) =>
-              cat.replace(/\s+/g, "").toLowerCase() === normalizedCategory
-          )
-        )
-        .filter(
-          (preorder) =>
-            !preorder.assignedTrucks.some(
-              (truck) =>
-                truck.category.replace(/\s+/g, "").toLowerCase() ===
-                normalizedCategory
-            )
-        );
+      const matchingPreorders = preorders.filter((preorder) => {
+        // 🔥 FIXED: categories is a string, so direct comparison
+        const preorderCategory = (preorder.categories || "")
+          .replace(/\s+/g, "")
+          .toLowerCase();
+        const hasCategory = preorderCategory === normalizedCategory;
+
+        // 🔥 FIXED: assignedTruck is a single object, not an array
+        const alreadyAssigned =
+          preorder.assignedTruck &&
+          preorder.assignedTruck.category &&
+          preorder.assignedTruck.category.replace(/\s+/g, "").toLowerCase() ===
+            normalizedCategory;
+
+        return hasCategory && !alreadyAssigned;
+      });
+
+      console.log(
+        `🎯 ${matchingPreorders.length} preorders match category "${category}" and are not yet assigned`
+      );
 
       let assignedCount = 0;
 
@@ -98,23 +117,27 @@ const createTruckRoute = async (req, res, next) => {
         const isMatch = await checkRouteMatch(preorder.address, route);
 
         if (isMatch) {
+          // 🔥 FIXED: Set assignedTruck as a single object, not pushing to array
           await Preorder.findByIdAndUpdate(preorder._id, {
-            $push: {
-              assignedTrucks: {
+            $set: {
+              assignedTruck: {
                 category,
                 truckID,
                 coordinatorID: deliveryCoordinatorID,
                 assignedAt: new Date(),
               },
-            },
-            $set: {
               orderStatus: "assigned",
               lastUpdated: new Date(),
             },
           });
           assignedCount++;
+          console.log(
+            `✅ Auto-assigned preorder ${preorder._id} to truck ${truckID}`
+          );
         }
       }
+
+      console.log(`🎯 Total auto-assigned: ${assignedCount} preorders`);
 
       return res.status(201).json({
         message: "TruckRoute created successfully with auto-assignment",

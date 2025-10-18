@@ -103,23 +103,23 @@ const assignTruck = async (req, res) => {
           orderStatus: { $in: ["pending", "assigned"] },
         });
 
-        // Filter manually to handle space variations
+        // 🔥 REPLACE THIS FILTER LOGIC:
         const preorders = allPreorders.filter((preorder) => {
-          // Check if preorder has this category (normalized)
-          const hasCategory = preorder.categories.some((cat) => {
-            const normalizedPreorderCat = cat.replace(/\s+/g, "").toLowerCase();
-            return normalizedPreorderCat === normalizedCategory;
-          });
+          // Check if preorder has this category (string comparison)
+          const preorderCategory = (preorder.categories || "")
+            .replace(/\s+/g, "")
+            .toLowerCase();
+          const hasCategory = preorderCategory === normalizedCategory;
 
-          // Check if not already assigned for this category (normalized)
-          const notAssigned = !preorder.assignedTrucks.some((truck) => {
-            const normalizedTruckCat = truck.category
+          // Check if not already assigned (single object, not array)
+          const alreadyAssigned =
+            preorder.assignedTruck &&
+            preorder.assignedTruck.category &&
+            preorder.assignedTruck.category
               .replace(/\s+/g, "")
-              .toLowerCase();
-            return normalizedTruckCat === normalizedCategory;
-          });
+              .toLowerCase() === normalizedCategory;
 
-          return hasCategory && notAssigned;
+          return hasCategory && !alreadyAssigned;
         });
 
         console.log(
@@ -136,16 +136,15 @@ const assignTruck = async (req, res) => {
           );
 
           if (isMatch) {
+            // 🔥 REPLACE THE UPDATE LOGIC:
             await Preorder.findByIdAndUpdate(preorder._id, {
-              $push: {
-                assignedTrucks: {
+              $set: {
+                assignedTruck: {
                   category: category,
                   truckID: truckID,
                   coordinatorID: deliveryCoordinatorID,
                   assignedAt: new Date(),
                 },
-              },
-              $set: {
                 orderStatus: "assigned",
                 lastUpdated: new Date(),
               },
