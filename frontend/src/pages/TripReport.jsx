@@ -59,18 +59,31 @@ const TripReport = () => {
   const handleDownloadPDF = async () => {
     try {
       setDownloading(true);
+
+      console.log("🔵 Downloading PDF for tripSummaryId:", tripSummaryId);
+
       const response = await fetch(
         `http://localhost:5000/api/trip-summaries/${tripSummaryId}/pdf`,
         {
           method: "GET",
+          headers: {
+            Authorization: `Bearer ${localStorage.getItem("token")}`,
+          },
         }
       );
 
+      console.log("🔵 Response status:", response.status);
+      console.log("🔵 Response headers:", response.headers);
+
       if (!response.ok) {
-        throw new Error("Failed to download PDF");
+        const errorText = await response.text();
+        console.error("❌ Server error:", errorText);
+        throw new Error(`HTTP ${response.status}: ${errorText}`);
       }
 
       const blob = await response.blob();
+      console.log("🔵 Blob size:", blob.size);
+
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -87,12 +100,12 @@ const TripReport = () => {
         message: "Trip report PDF downloaded successfully!",
       });
     } catch (err) {
-      console.error("Error downloading PDF:", err);
+      console.error("❌ Error downloading PDF:", err);
       setModal({
         isOpen: true,
         type: "error",
         title: "Download Error",
-        message: "Failed to download trip report PDF",
+        message: err.message || "Failed to download trip report PDF",
       });
     } finally {
       setDownloading(false);
@@ -189,13 +202,15 @@ const TripReport = () => {
             <DetailItem>
               <DetailLabel>Driver</DetailLabel>
               <DetailValue>
-                {tripData.driverID?.firstName} {tripData.driverID?.lastName}
+                {tripData.driverID?.firstName || "Not Assigned"}{" "}
+                {tripData.driverID?.lastName || ""}
               </DetailValue>
             </DetailItem>
             <DetailItem>
               <DetailLabel>Route</DetailLabel>
               <DetailValue>
-                {tripData.routeID?.start?.name} to {tripData.routeID?.end?.name}
+                {tripData.routeID?.startLocation || "N/A"} to{" "}
+                {tripData.routeID?.endLocation || "N/A"}
               </DetailValue>
             </DetailItem>
             <DetailItem>

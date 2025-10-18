@@ -1,4 +1,5 @@
 // Backend/Controller/TruckRouteController.js
+const AssignedTruck = require("../Model/AssignedTruckModel");
 const TruckRoute = require("../Model/TruckRouteModel");
 const Truck = require("../Model/TruckModel");
 const Route = require("../Model/RouteModel");

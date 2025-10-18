@@ -50,7 +50,7 @@ const closeTripAndGenerateSummary = async (req, res) => {
     const assignment = await AssignedTruck.findOne({
       truckID,
       date: { $gte: startOfDay, $lte: endOfDay },
-    }).populate("driverID", "driverName");
+    }).populate("driverID", "firstName lastName");
 
     if (!assignment) {
       return res.status(404).json({
@@ -78,7 +78,8 @@ const closeTripAndGenerateSummary = async (req, res) => {
 
     // 3. Get pre-order statistics
     const preorders = await Preorder.find({
-      orderDate: { $gte: startOfDay, $lte: endOfDay },
+      deliveryDate: { $gte: startOfDay, $lte: endOfDay },
+      "assignedTruck.truckID": truckID,
     });
 
     const deliveryStats = {
@@ -176,14 +177,18 @@ const closeTripAndGenerateSummary = async (req, res) => {
 
     // 8. Determine trip status
     let tripStatus = "completed";
+    // Only mark as partial if there are actually pending/failed orders AND deliveries were attempted
     if (
-      deliveryStats.failedPreorders > 0 ||
+      (deliveryStats.failedPreorders > 0 ||
+        deliveryStats.pendingPreorders > 0) &&
+      deliveryStats.deliveredPreorders === 0
+    ) {
+      tripStatus = "partial";
+    } else if (
+      deliveryStats.deliveredPreorders > 0 &&
       deliveryStats.pendingPreorders > 0
     ) {
       tripStatus = "partial";
-    }
-    if (incidents.some((i) => i.severity === "critical")) {
-      tripStatus = "failed";
     }
 
     // 9. Create trip summary
@@ -229,7 +234,7 @@ const closeTripAndGenerateSummary = async (req, res) => {
     await savedSummary.populate([
       { path: "truckID", select: "plateNo colour" },
       { path: "coordinatorID", select: "firstName lastName username" },
-      { path: "driverID", select: "driverName" },
+      { path: "driverID", select: "firstName lastName" },
       { path: "routeID", select: "start end" },
     ]);
 

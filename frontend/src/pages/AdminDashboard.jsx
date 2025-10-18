@@ -28,7 +28,6 @@ import {
   FaBoxOpen,
 } from "react-icons/fa";
 
-
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
@@ -63,18 +62,18 @@ const AdminDashboard = () => {
         await Promise.all([
           truckAPI.getAllTrucks(),
           userAPI.getAllDeliveryCoordinators(),
-          userAPI.getUsersByRole("truck_driver"),
+          userAPI.getUsersByRole("TruckDriver"), // ✅ CHANGED: "TruckDriver" instead of "truck_driver"
           preorderAPI.getAllPreorders(),
           enrouteOrderAPI.getAllOrders(),
         ]);
 
-      const truckCount = trucksRes.data.length;
-      const coordinatorCount = coordinatorsRes.data.count || 0;
-      const driverCount = driversRes.data.length;
+      const truckCount = trucksRes.data?.length || 0;
+      const coordinatorCount = coordinatorsRes.data?.count || 0;
+      const driverCount = driversRes.data?.count || 0; // ✅ CHANGED: .count instead of .length
 
-      // Count preorders and enroute orders
-      const preOrderCount = preordersRes.data.length;
-      const enrouteOrderCount = enrouteRes.data.length;
+      // Count preorders and enroute orders - use count from API response
+      const preOrderCount = preordersRes.data?.count || 0; // ✅ CHANGED: .count instead of .length
+      const enrouteOrderCount = enrouteRes.data?.count || 0; // ✅ CHANGED: .count instead of .length
 
       setDashboardData((prevData) => ({
         ...prevData,
@@ -86,7 +85,6 @@ const AdminDashboard = () => {
       }));
     } catch (error) {
       console.error("Error fetching dashboard data:", error);
-      // setModal({ isOpen: true, type: 'error', title: 'Data Error', message: 'Could not load dashboard stats.' });
     } finally {
       setLoading(false);
     }
@@ -147,14 +145,13 @@ const AdminDashboard = () => {
       color: "#AB47BC",
     },
     {
-      icon: <FaBoxOpen  />,
+      icon: <FaBoxOpen />,
       title: "Manage Stock",
       description: "Stock management",
       path: "/admin/inventory",
       color: "#cf6824ff",
     },
   ];
-
 
   const formatTime = currentTime.toLocaleString("en-US", {
     weekday: "long",
@@ -214,7 +211,6 @@ const PageContainer = styled.div`
   background: ${theme.colors.background};
   font-family: ${theme.typography.fontFamily};
 `;
-
 
 const LoadingContainer = styled.div`
   display: flex;
@@ -335,7 +331,6 @@ const SignOutButton = styled.button`
   }
 `;
 
-
 const MainContent = styled.main`
   max-width: 1400px;
   margin: 0 auto;
@@ -373,119 +368,5 @@ const TimeDisplay = styled.div`
   font-size: ${theme.typography.fontSize.sm};
   font-weight: ${theme.typography.fontWeight.medium};
 `;
-
-
-
-const StatsGridStyled = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-  gap: ${theme.spacing.lg};
-  margin-bottom: ${theme.spacing.xl};
-`;
-
-const StatCard = styled.div`
-  background: ${theme.colors.white};
-  border-radius: ${theme.borderRadius.xl};
-  padding: ${theme.spacing.xl};
-  display: flex;
-  gap: ${theme.spacing.lg};
-  box-shadow: 0 2px 8px ${theme.colors.shadow};
-  transition: all ${theme.transitions.normal};
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 24px ${theme.colors.shadowMedium};
-  }
-`;
-
-const StatIcon = styled.div`
-  width: 64px;
-  height: 64px;
-  background: ${(props) => props.color};
-  color: white;
-  border-radius: ${theme.borderRadius.lg};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-  flex-shrink: 0;
-`;
-
-const StatContent = styled.div`
-  flex: 1;
-`;
-
-const StatLabel = styled.div`
-  color: ${theme.colors.textSecondary};
-  font-size: ${theme.typography.fontSize.sm};
-  margin-bottom: ${theme.spacing.xs};
-`;
-
-const StatValue = styled.div`
-  color: ${theme.colors.textPrimary};
-  font-size: ${theme.typography.fontSize["2xl"]};
-  font-weight: ${theme.typography.fontWeight.bold};
-  margin-bottom: ${theme.spacing.xs};
-`;
-
-const StatChange = styled.div`
-  color: ${(props) =>
-    props.positive ? "#4CAF50" : theme.colors.textSecondary};
-  font-size: ${theme.typography.fontSize.xs};
-  font-weight: ${theme.typography.fontWeight.medium};
-`;
-
-const ActionsSectionStyled = styled.div`
-  margin-top: ${theme.spacing.xxl};
-`;
-
-const SectionTitle = styled.h3`
-  color: ${theme.colors.textPrimary};
-  font-size: ${theme.typography.fontSize["2xl"]};
-  font-weight: ${theme.typography.fontWeight.semibold};
-  margin: 0 0 ${theme.spacing.lg};
-`;
-
-const ActionsGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: ${theme.spacing.lg};
-`;
-
-const ActionCard = styled.div`
-  background: ${theme.colors.white};
-  border-radius: ${theme.borderRadius.xl};
-  padding: ${theme.spacing.xl};
-  text-align: center;
-  cursor: pointer;
-  transition: all ${theme.transitions.normal};
-  box-shadow: 0 2px 8px ${theme.colors.shadow};
-
-  &:hover {
-    transform: translateY(-4px);
-    box-shadow: 0 8px 24px ${theme.colors.shadowMedium};
-  }
-`;
-
-const ActionIcon = styled.div`
-  width: 64px;
-  height: 64px;
-  background: ${(props) => props.color};
-  color: ${theme.colors.white};
-  border-radius: ${theme.borderRadius.lg};
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
-  margin: 0 auto ${theme.spacing.md};
-`;
-
-const ActionTitle = styled.h4`
-  color: ${theme.colors.textPrimary};
-  font-size: ${theme.typography.fontSize.lg};
-  font-weight: ${theme.typography.fontWeight.semibold};
-  margin: 0;
-`;
-
 
 export default AdminDashboard;

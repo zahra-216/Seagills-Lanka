@@ -8,10 +8,10 @@ const mongoose = require("mongoose");
 
 const generateTripReportPDF = async (req, res) => {
   try {
-    const { tripSummaryId } = req.params;
+    const { id } = req.params;
 
     // Validation
-    if (!mongoose.Types.ObjectId.isValid(tripSummaryId)) {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
       return res.status(400).json({
         success: false,
         message: "Invalid trip summary ID format",
@@ -19,7 +19,7 @@ const generateTripReportPDF = async (req, res) => {
     }
 
     // Fetch trip summary with all details
-    const tripSummary = await TripSummary.findById(tripSummaryId)
+    const tripSummary = await TripSummary.findById(id)
       .populate("truckID", "truckNumber plateNo colour")
       .populate("coordinatorID", "firstName lastName username email telephone")
       .populate("driverID", "firstName lastName licenseNumber")
@@ -45,7 +45,8 @@ const generateTripReportPDF = async (req, res) => {
 
     const [preorders, enrouteOrders] = await Promise.all([
       Preorder.find({
-        orderDate: { $gte: startOfDay, $lte: endOfDay },
+        deliveryDate: { $gte: startOfDay, $lte: endOfDay },
+        "assignedTruck.truckID": tripSummary.truckID._id,
       })
         .populate("registeredCustomerID", "firstName lastName telephone")
         .select("orderStatus totalAmount paymentMethod deliveredAt"),
@@ -65,12 +66,28 @@ const generateTripReportPDF = async (req, res) => {
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="trip-report-${tripSummaryId}.pdf"`
+      `attachment; filename="trip-report-${id}.pdf"`
     );
 
     // Pipe to response
     doc.pipe(res);
 
+    // Handle errors
+    doc.on("error", (err) => {
+      console.error("PDF Generation Error:", err);
+      if (!res.headersSent) {
+        res.status(500).json({
+          success: false,
+          message: "Error generating PDF",
+          error: err.message,
+        });
+      }
+    });
+
+    res.on("error", (err) => {
+      console.error("Response Error:", err);
+      doc.end();
+    });
     // ===== HEADER =====
     doc.fontSize(20).font("Helvetica-Bold").text("TRIP REPORT", {
       align: "center",
@@ -104,21 +121,27 @@ const generateTripReportPDF = async (req, res) => {
 
     const detailsData = [
       ["Date:", tripDate],
-      ["Truck ID:", tripSummary.truckID.plateNo],
-      ["Truck Number:", tripSummary.truckID.truckNumber],
+      ["Truck ID:", tripSummary.truckID?.plateNo || "N/A"],
+      ["Truck Number:", tripSummary.truckID?.truckNumber || "N/A"],
       [
         "Coordinator:",
-        `${tripSummary.coordinatorID.firstName} ${tripSummary.coordinatorID.lastName}`,
+        tripSummary.coordinatorID
+          ? `${tripSummary.coordinatorID.firstName} ${tripSummary.coordinatorID.lastName}`
+          : "N/A",
       ],
       [
         "Driver:",
-        `${tripSummary.driverID.firstName} ${tripSummary.driverID.lastName}`,
+        tripSummary.driverID
+          ? `${tripSummary.driverID.firstName} ${tripSummary.driverID.lastName}`
+          : "Not Assigned",
       ],
       [
         "Route:",
-        `${tripSummary.routeID?.start?.name || "N/A"} to ${
-          tripSummary.routeID?.end?.name || "N/A"
-        }`,
+        tripSummary.routeID
+          ? `${tripSummary.routeID.start?.name || "N/A"} to ${
+              tripSummary.routeID.end?.name || "N/A"
+            }`
+          : "N/A",
       ],
       [
         "Trip Start Time:",
@@ -325,7 +348,7 @@ const generateTripReportPDF = async (req, res) => {
       .fontSize(8)
       .font("Helvetica")
       .text(
-        `Report generated on ${new Date().toLocaleString()} | Trip Summary ID: ${tripSummaryId}`,
+        `Report generated on ${new Date().toLocaleString()} | Trip Summary ID: ${id}`,
         { align: "center" }
       );
 
