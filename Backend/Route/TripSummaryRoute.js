@@ -37,4 +37,6 @@ router.get("/:id/report", tripClosureController.generateDetailedTripReport);
 // PATCH /:id/approve - Approve trip summary (Requires admin/manager role authentication)
 router.patch("/:id/approve", tripClosureController.approveTripSummary);
 
+router.get("/:id", tripClosureController.getTripSummaryById);
+
 module.exports = router;

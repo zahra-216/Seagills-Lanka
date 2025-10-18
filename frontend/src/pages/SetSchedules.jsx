@@ -22,10 +22,16 @@ const SetSchedules = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [schedules, setSchedules] = useState([]);
+  const [filteredSchedules, setFilteredSchedules] = useState([]);
   const [trucks, setTrucks] = useState([]);
   const [routes, setRoutes] = useState([]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+
+  // Date filter state
+  const [filterDate, setFilterDate] = useState(
+    new Date().toISOString().split("T")[0]
+  );
 
   const [formData, setFormData] = useState({
     truckID: "",
@@ -52,6 +58,11 @@ const SetSchedules = () => {
     fetchData();
   }, []);
 
+  // Filter schedules whenever filterDate or schedules change
+  useEffect(() => {
+    filterSchedulesByDate();
+  }, [filterDate, schedules]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -70,6 +81,19 @@ const SetSchedules = () => {
     } catch (err) {
       console.error("Error fetching schedules:", err);
     }
+  };
+
+  const filterSchedulesByDate = () => {
+    const selectedDate = new Date(filterDate);
+    selectedDate.setHours(0, 0, 0, 0);
+
+    const filtered = schedules.filter((schedule) => {
+      const scheduleDate = new Date(schedule.date);
+      scheduleDate.setHours(0, 0, 0, 0);
+      return scheduleDate.getTime() === selectedDate.getTime();
+    });
+
+    setFilteredSchedules(filtered);
   };
 
   const fetchTrucks = async () => {
@@ -203,7 +227,6 @@ const SetSchedules = () => {
     return timeString;
   };
 
-  // NEW: Get status badge based on trip status
   const getStatusBadge = (schedule) => {
     const status = schedule.tripStatus || "scheduled";
 
@@ -369,17 +392,33 @@ const SetSchedules = () => {
         )}
 
         <SchedulesSection>
-          <SectionTitle>All Schedules</SectionTitle>
+          <SectionHeaderWithFilter>
+            <SectionTitle>Schedules</SectionTitle>
+            <FilterContainer>
+              <FilterLabel>Filter by Date:</FilterLabel>
+              <DateFilterInput
+                type="date"
+                value={filterDate}
+                onChange={(e) => setFilterDate(e.target.value)}
+              />
+              <CalendarIconWrapper>
+                <FaCalendar />
+              </CalendarIconWrapper>
+            </FilterContainer>
+          </SectionHeaderWithFilter>
 
           {loading ? (
             <LoadingText>Loading schedules...</LoadingText>
-          ) : schedules.length === 0 ? (
+          ) : filteredSchedules.length === 0 ? (
             <EmptyState>
-              <EmptyText>No schedules found. Create one above!</EmptyText>
+              <EmptyText>
+                No schedules found for {formatDate(filterDate)}. Create one
+                above!
+              </EmptyText>
             </EmptyState>
           ) : (
             <SchedulesGrid>
-              {schedules.map((schedule) => (
+              {filteredSchedules.map((schedule) => (
                 <ScheduleCard key={schedule._id}>
                   <CardHeader>
                     <TruckBadge>
@@ -420,7 +459,6 @@ const SetSchedules = () => {
 
                     <DateInfo>{formatDate(schedule.date)}</DateInfo>
 
-                    {/* NEW: Status Badge */}
                     <StatusSection>{getStatusBadge(schedule)}</StatusSection>
                   </CardBody>
                 </ScheduleCard>
@@ -710,11 +748,57 @@ const AddButton = styled.button`
 
 const SchedulesSection = styled.div``;
 
+const SectionHeaderWithFilter = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: ${theme.spacing.lg};
+  flex-wrap: wrap;
+  gap: ${theme.spacing.md};
+`;
+
 const SectionTitle = styled.h3`
   color: ${theme.colors.textPrimary};
   font-size: ${theme.typography.fontSize.xl};
   font-weight: ${theme.typography.fontWeight.semibold};
-  margin: 0 0 ${theme.spacing.lg};
+  margin: 0;
+`;
+
+const FilterContainer = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.md};
+  position: relative;
+`;
+
+const FilterLabel = styled.label`
+  color: ${theme.colors.textPrimary};
+  font-size: ${theme.typography.fontSize.sm};
+  font-weight: ${theme.typography.fontWeight.medium};
+  white-space: nowrap;
+`;
+
+const DateFilterInput = styled.input`
+  padding: ${theme.spacing.sm} ${theme.spacing.md};
+  border: 1px solid ${theme.colors.border};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.base};
+  transition: all ${theme.transitions.fast};
+  cursor: pointer;
+
+  &:focus {
+    outline: none;
+    border-color: ${theme.colors.primary};
+    box-shadow: 0 0 0 3px rgba(55, 186, 190, 0.1);
+  }
+`;
+
+const CalendarIconWrapper = styled.div`
+  position: absolute;
+  right: 12px;
+  color: ${theme.colors.primary};
+  pointer-events: none;
+  font-size: 16px;
 `;
 
 const LoadingText = styled.p`
@@ -833,7 +917,6 @@ const DateInfo = styled.div`
   text-align: center;
 `;
 
-// NEW: Status Badge Styles
 const StatusSection = styled.div`
   margin-top: ${theme.spacing.md};
   display: flex;

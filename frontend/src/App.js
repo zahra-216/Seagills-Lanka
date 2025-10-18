@@ -44,6 +44,8 @@ import CategoryDefaultStockManagement from "./pages/CategoryDefaultStockManageme
 import TripReport from "./pages/TripReport";
 import AboutUs from "./Component/About/AboutUs";
 import PreorderReport from "./components/admin/PreorderReport";
+import AdminPreordersView from "./pages/ViewPreorders";
+import AdminIncidentLogs from "./pages/IncidentLogs";
 
 // Maps
 import DriverMap from "./components/DriverMap";
@@ -201,6 +203,22 @@ function App() {
           element={
             <ProtectedRoute allowedRoles={["Admin"]}>
               <SetSchedules />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/preorders"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <AdminPreordersView />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/incidents"
+          element={
+            <ProtectedRoute allowedRoles={["Admin"]}>
+              <AdminIncidentLogs />
             </ProtectedRoute>
           }
         />

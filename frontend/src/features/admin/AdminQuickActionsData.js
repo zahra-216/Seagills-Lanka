@@ -10,6 +10,8 @@ import {
   FaSearchLocation,
   FaBoxes,
   FaBoxOpen,
+  FaClipboardList,
+  FaExclamationTriangle,
 } from "react-icons/fa";
 import theme from "../../styles/theme";
 
@@ -27,6 +29,20 @@ export const quickActions = [
     description: "Manage delivery schedules",
     path: "/admin/schedules",
     color: "#FFA726",
+  },
+  {
+    icon: <FaClipboardList />,
+    title: "View Preorders",
+    description: "Manage all preorders",
+    path: "/admin/preorders",
+    color: "#FF6F00",
+  },
+  {
+    icon: <FaExclamationTriangle />,
+    title: "View Incident Logs",
+    description: "Incident logs and reports",
+    path: "/admin/incidents",
+    color: "#4DB6AC",
   },
   {
     icon: <FaUsersCog />,

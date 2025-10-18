@@ -590,6 +590,50 @@ const approveTripSummary = async (req, res) => {
     });
   }
 };
+// Get trip summary by ID
+const getTripSummaryById = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Validation
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid trip summary ID format",
+      });
+    }
+
+    const summary = await TripSummary.findById(id)
+      .populate("truckID", "plateNo colour truckNumber")
+      .populate("coordinatorID", "firstName lastName username email telephone")
+      .populate("driverID", "firstName lastName licenseNumber")
+      .populate("routeID", "start end")
+      .populate({
+        path: "incidentIds",
+        select:
+          "incidentType description location incidentTime severity status durationInMinutes cause resolutionAction",
+      });
+
+    if (!summary) {
+      return res.status(404).json({
+        success: false,
+        message: "Trip summary not found",
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: "Trip summary retrieved successfully",
+      tripSummary: summary,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error retrieving trip summary",
+      error: error.message,
+    });
+  }
+};
 
 const getTripStatus = async (truckID, date) => {
   const startOfDay = new Date(date);
@@ -612,5 +656,6 @@ module.exports = {
   getAllTripSummaries,
   generateDetailedTripReport,
   approveTripSummary,
+  getTripSummaryById,
   getTripStatus,
 };

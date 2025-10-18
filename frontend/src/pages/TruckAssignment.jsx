@@ -1,9 +1,15 @@
-// src/pages/TruckAssignment.jsx
 import React, { useState, useEffect } from "react";
 import styled from "styled-components";
 import theme from "../styles/theme";
 import { useNavigate } from "react-router-dom";
-import { FaTruck, FaPlus, FaEdit, FaTrash, FaTimes } from "react-icons/fa";
+import {
+  FaTruck,
+  FaPlus,
+  FaEdit,
+  FaTrash,
+  FaTimes,
+  FaCalendar,
+} from "react-icons/fa";
 import {
   assignedTruckAPI,
   truckAPI,
@@ -16,6 +22,7 @@ const TruckAssignment = () => {
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [assignments, setAssignments] = useState([]);
+  const [filteredAssignments, setFilteredAssignments] = useState([]);
   const [trucks, setTrucks] = useState([]);
   const [drivers, setDrivers] = useState([]);
   const [coordinators, setCoordinators] = useState([]);
@@ -23,6 +30,11 @@ const TruckAssignment = () => {
   const [categories] = useState(["meat", "fish", "veg&spices", "fruits"]);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
+
+  // Date filter state
+  const [filterDate, setFilterDate] = useState(
+    new Date().toISOString().split("T")[0]
+  );
 
   const [formData, setFormData] = useState({
     truckID: "",
@@ -50,6 +62,11 @@ const TruckAssignment = () => {
     fetchData();
   }, []);
 
+  // Filter assignments whenever filterDate or assignments change
+  useEffect(() => {
+    filterAssignmentsByDate();
+  }, [filterDate, assignments]);
+
   const fetchData = async () => {
     try {
       setLoading(true);
@@ -73,6 +90,19 @@ const TruckAssignment = () => {
     } catch (err) {
       console.error("Error fetching assignments:", err);
     }
+  };
+
+  const filterAssignmentsByDate = () => {
+    const selectedDate = new Date(filterDate);
+    selectedDate.setHours(0, 0, 0, 0);
+
+    const filtered = assignments.filter((assignment) => {
+      const assignmentDate = new Date(assignment.date);
+      assignmentDate.setHours(0, 0, 0, 0);
+      return assignmentDate.getTime() === selectedDate.getTime();
+    });
+
+    setFilteredAssignments(filtered);
   };
 
   const fetchTrucks = async () => {
@@ -112,21 +142,41 @@ const TruckAssignment = () => {
 
   const handleCoordinatorChange = async (e) => {
     const coordinatorId = e.target.value;
-    setFormData((prev) => ({ ...prev, deliveryCoordinatorID: coordinatorId }));
+    setFormData((prev) => ({
+      ...prev,
+      deliveryCoordinatorID: coordinatorId,
+      truckID: "", // Reset truck selection when coordinator changes
+    }));
 
-    // Fetch branch info when coordinator is selected
     if (coordinatorId) {
-      try {
-        const response = await userAPI.getCoordinatorWithBranch(coordinatorId);
-        if (response.data.success) {
-          setSelectedBranch(response.data.coordinator.branchID);
+      // Find the selected coordinator from the already-loaded coordinators array
+      const selectedCoordinator = coordinators.find(
+        (coord) => coord._id === coordinatorId
+      );
+
+      if (selectedCoordinator && selectedCoordinator.branchID) {
+        console.log("Branch data:", selectedCoordinator.branchID);
+        setSelectedBranch(selectedCoordinator.branchID);
+
+        // Fetch trucks for this branch
+        try {
+          const branchIdToUse =
+            selectedCoordinator.branchID._id || selectedCoordinator.branchID;
+          console.log("Fetching trucks for branchID:", branchIdToUse);
+          const response = await truckAPI.getTrucksByBranch(branchIdToUse);
+          console.log("Trucks fetched:", response.data);
+          setTrucks(Array.isArray(response.data) ? response.data : []);
+        } catch (err) {
+          console.error("Error fetching trucks for branch:", err);
+          setTrucks([]);
         }
-      } catch (err) {
-        console.error("Error fetching coordinator branch:", err);
+      } else {
         setSelectedBranch(null);
+        setTrucks([]);
       }
     } else {
       setSelectedBranch(null);
+      setTrucks([]);
     }
   };
 
@@ -202,7 +252,6 @@ const TruckAssignment = () => {
       date: new Date(assignment.date).toISOString().split("T")[0],
       category: assignment.category || "",
     });
-    // set selected branch when editing
     if (assignment.branchID) {
       setSelectedBranch(assignment.branchID);
     }
@@ -318,24 +367,6 @@ const TruckAssignment = () => {
             <form onSubmit={handleSubmit}>
               <FormGrid>
                 <FormGroup>
-                  <Label>Select Truck</Label>
-                  <Select
-                    name="truckID"
-                    value={formData.truckID}
-                    onChange={handleInputChange}
-                    required
-                  >
-                    <option value="">Choose truck...</option>
-                    {trucks.map((truck) => (
-                      <option key={truck._id} value={truck._id}>
-                        {truck.plateNo || "Unnamed Truck"}
-                        {truck.colour ? ` - ${truck.colour}` : ""}
-                      </option>
-                    ))}
-                  </Select>
-                </FormGroup>
-
-                <FormGroup>
                   <Label>Delivery Coordinator</Label>
                   <Select
                     name="deliveryCoordinatorID"
@@ -353,18 +384,23 @@ const TruckAssignment = () => {
                 </FormGroup>
 
                 <FormGroup>
-                  <Label>Driver</Label>
+                  <Label>Select Truck</Label>
                   <Select
-                    name="driverID"
-                    value={formData.driverID}
+                    name="truckID"
+                    value={formData.truckID}
                     onChange={handleInputChange}
+                    disabled={!formData.deliveryCoordinatorID}
                     required
                   >
-                    <option value="">Choose driver...</option>
-                    {drivers.map((driver) => (
-                      <option key={driver._id} value={driver._id}>
-                        {driver.firstName} {driver.lastName} ({driver.telephone}
-                        )
+                    <option value="">
+                      {formData.deliveryCoordinatorID
+                        ? "Choose truck..."
+                        : "Select coordinator first"}
+                    </option>
+                    {trucks.map((truck) => (
+                      <option key={truck._id} value={truck._id}>
+                        {truck.plateNo || "Unnamed Truck"}
+                        {truck.colour ? ` - ${truck.colour}` : ""}
                       </option>
                     ))}
                   </Select>
@@ -384,6 +420,24 @@ const TruckAssignment = () => {
                       color: selectedBranch ? "#333" : "#999",
                     }}
                   />
+                </FormGroup>
+
+                <FormGroup>
+                  <Label>Driver</Label>
+                  <Select
+                    name="driverID"
+                    value={formData.driverID}
+                    onChange={handleInputChange}
+                    required
+                  >
+                    <option value="">Choose driver...</option>
+                    {drivers.map((driver) => (
+                      <option key={driver._id} value={driver._id}>
+                        {driver.firstName} {driver.lastName} ({driver.telephone}
+                        )
+                      </option>
+                    ))}
+                  </Select>
                 </FormGroup>
 
                 <FormGroup>
@@ -434,12 +488,29 @@ const TruckAssignment = () => {
         )}
 
         <AssignmentsSection>
-          <SectionTitle>All Truck Assignments</SectionTitle>
+          <SectionHeaderWithFilter>
+            <SectionTitle>Truck Assignments</SectionTitle>
+            <FilterContainer>
+              <FilterLabel>Filter by Date:</FilterLabel>
+              <DateFilterInput
+                type="date"
+                value={filterDate}
+                onChange={(e) => setFilterDate(e.target.value)}
+              />
+              <CalendarIcon>
+                <FaCalendar />
+              </CalendarIcon>
+            </FilterContainer>
+          </SectionHeaderWithFilter>
+
           {loading ? (
             <LoadingText>Loading assignments...</LoadingText>
-          ) : assignments.length === 0 ? (
+          ) : filteredAssignments.length === 0 ? (
             <EmptyState>
-              <EmptyText>No assignments found. Create one above!</EmptyText>
+              <EmptyText>
+                No assignments found for {formatDate(filterDate)}. Create one
+                above!
+              </EmptyText>
             </EmptyState>
           ) : (
             <AssignmentsTable>
@@ -454,7 +525,7 @@ const TruckAssignment = () => {
                 <HeaderCell>Actions</HeaderCell>
               </TableHeader>
               <TableBody>
-                {assignments.map((assignment) => (
+                {filteredAssignments.map((assignment) => (
                   <TableRow key={assignment._id}>
                     <TableCell>
                       {assignment.truckID?.plateNo || "N/A"}
@@ -520,10 +591,6 @@ const TruckAssignment = () => {
     </PageContainer>
   );
 };
-
-//
-// --------------- Styled Components (unchanged) ---------------
-//
 
 // Styled Components
 const PageContainer = styled.div`
@@ -807,11 +874,57 @@ const AssignmentsSection = styled.div`
   box-shadow: 0 2px 8px ${theme.colors.shadow};
 `;
 
+const SectionHeaderWithFilter = styled.div`
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: ${theme.spacing.lg};
+  flex-wrap: wrap;
+  gap: ${theme.spacing.md};
+`;
+
 const SectionTitle = styled.h3`
   color: ${theme.colors.textPrimary};
   font-size: ${theme.typography.fontSize.xl};
   font-weight: ${theme.typography.fontWeight.semibold};
-  margin: 0 0 ${theme.spacing.lg};
+  margin: 0;
+`;
+
+const FilterContainer = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.md};
+  position: relative;
+`;
+
+const FilterLabel = styled.label`
+  color: ${theme.colors.textPrimary};
+  font-size: ${theme.typography.fontSize.sm};
+  font-weight: ${theme.typography.fontWeight.medium};
+  white-space: nowrap;
+`;
+
+const DateFilterInput = styled.input`
+  padding: ${theme.spacing.sm} ${theme.spacing.md};
+  border: 1px solid ${theme.colors.border};
+  border-radius: ${theme.borderRadius.md};
+  font-size: ${theme.typography.fontSize.base};
+  transition: all ${theme.transitions.fast};
+  cursor: pointer;
+
+  &:focus {
+    outline: none;
+    border-color: ${theme.colors.primary};
+    box-shadow: 0 0 0 3px rgba(55, 186, 190, 0.1);
+  }
+`;
+
+const CalendarIcon = styled.div`
+  position: absolute;
+  right: 12px;
+  color: ${theme.colors.primary};
+  pointer-events: none;
+  font-size: 16px;
 `;
 
 const LoadingText = styled.p`

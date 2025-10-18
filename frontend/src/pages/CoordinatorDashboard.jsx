@@ -93,6 +93,7 @@ const CoordinatorDashboard = () => {
 
       const user = JSON.parse(userStr);
       const coordinatorId = user.id;
+      console.log("🔵 Coordinator ID:", coordinatorId);
 
       setDashboardData((prev) => ({
         ...prev,
@@ -105,30 +106,47 @@ const CoordinatorDashboard = () => {
       }));
 
       const today = new Date().toISOString().split("T")[0];
+      console.log("🔵 Today's Date:", today);
 
       // 1. Fetch combined schedule/assignment data
       const [scheduleResponse, loadingResponse] = await Promise.all([
         assignedTruckAPI
           .getCoordinatorDailySchedule(coordinatorId, today)
           .catch((err) => {
-            console.error("Schedule fetch failed:", err);
+            console.error(
+              "❌ Schedule fetch failed:",
+              err.response?.data || err.message
+            );
             return { data: { success: false, schedule: null } };
           }),
-        dailyLoadingAPI
-          .getTodayLoadings()
-          .catch(() => ({ data: { success: false, loadings: [] } })),
+        dailyLoadingAPI.getTodayLoadings().catch((err) => {
+          console.error("❌ Loading fetch failed:", err.message);
+          return { data: { success: false, loadings: [] } };
+        }),
       ]);
 
+      console.log("🟡 Schedule Response:", scheduleResponse.data);
+      console.log("🟡 Loading Response:", loadingResponse.data);
+
       const dailySchedule = scheduleResponse.data.schedule;
+      console.log("🟡 Daily Schedule object:", dailySchedule);
+
       let currentTripStatus = "not_assigned";
       let currentTruckId = null;
       let runStarted = false;
 
       if (scheduleResponse.data.success && dailySchedule) {
+        console.log("✅ Schedule data found");
+
         const rawRoute = dailySchedule.route || "No Route Set";
         const formattedRoute = rawRoute.replace(" to ", " to \n");
+        console.log("🟡 Route:", formattedRoute);
 
         currentTruckId = dailySchedule.truckId;
+        console.log("🟡 Truck ID:", currentTruckId);
+        console.log("🟡 Truck Name:", dailySchedule.truck);
+        console.log("🟡 Driver:", dailySchedule.driver);
+        console.log("🟡 Start Time:", dailySchedule.startTime);
 
         // Check trip status from schedule
         if (dailySchedule.tripStatus === "completed") {
@@ -142,6 +160,8 @@ const CoordinatorDashboard = () => {
         } else {
           currentTripStatus = "scheduled";
         }
+
+        console.log("🟡 Trip Status:", currentTripStatus);
 
         setDashboardData((prev) => ({
           ...prev,
@@ -163,6 +183,8 @@ const CoordinatorDashboard = () => {
           runStarted: runStarted,
         }));
 
+        console.log("✅ Dashboard data updated with assignment");
+
         // NEW: Fetch status data for daily loading and preorders
         await fetchStatusData(currentTruckId, today);
 
@@ -172,17 +194,21 @@ const CoordinatorDashboard = () => {
             coordinatorId,
             today
           );
+          console.log("🟡 Summary Response:", summaryResponse.data);
 
           if (summaryResponse.data.success) {
             setDashboardData((prev) => ({
               ...prev,
               summary: summaryResponse.data.summary,
             }));
+            console.log("✅ Summary data updated");
           }
         } catch (summaryError) {
-          console.error("Error fetching summary:", summaryError);
+          console.error("❌ Error fetching summary:", summaryError);
         }
       } else {
+        console.log("❌ No schedule found - showing default state");
+
         setDashboardData((prev) => ({
           ...prev,
           assignment: {
@@ -198,7 +224,8 @@ const CoordinatorDashboard = () => {
         }));
       }
     } catch (err) {
-      console.error("Error fetching dashboard data:", err);
+      console.error("❌ Error in fetchDashboardData:", err);
+      console.error("❌ Error Details:", err.response?.data || err.message);
       setError(
         err.response?.data?.message ||
           "Failed to load dashboard data. Please retry."

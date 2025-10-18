@@ -193,6 +193,7 @@ export const categoryDefaultStockAPI = {
 // Truck API
 export const truckAPI = {
   getAllTrucks: () => apiClient.get("/trucks"),
+  getTrucksByBranch: (branchID) => apiClient.get(`/trucks/branch/${branchID}`),
   getTruckById: (id) => apiClient.get(`/trucks/${id}`),
   createTruck: (data) => apiClient.post("/trucks", data),
   updateTruck: (id, data) => apiClient.put(`/trucks/${id}`, data),
