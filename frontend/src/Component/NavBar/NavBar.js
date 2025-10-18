@@ -1,7 +1,7 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import './NavBar.css';
-import logo from './Seagills Lanka Logo.png'; 
+import "./NavBar.css";
+import logo from "./Seagills Lanka Logo.png"; 
 import cartImg from "./cart.png";
 import { useCart } from "../Preorder/CartContext";
 
@@ -10,8 +10,9 @@ function NavBar() {
   const navigate = useNavigate();
   const cartCount = getCartUniqueItemsCount();
 
-    const handleEnrouteOrder = () => {
-    navigate('/customer/request');
+  // ✅ Handles Enroute Order button click
+  const handleEnrouteOrder = () => {
+    navigate("/customer/request");
   };
 
   return (
@@ -20,24 +21,25 @@ function NavBar() {
       <div className="navbar-left">
         <img src={logo} alt="Logo" className="navbar-logo" />
       </div>
-      
+
       {/* Center: Navigation Links */}
       <div className="navbar-center">
         <Link to="/" className="navbar-link">Home</Link>
         <Link to="/products" className="navbar-link">Products</Link>
         <Link to="/about" className="navbar-link">About Us</Link>
         <Link to="/profile" className="navbar-link">Profile</Link>
-        {/* New Track Truck Live button */}
-  <a
-    href="http://localhost:5000"
-    target="_blank"
-    rel="noopener noreferrer"
-    className="navbar-link"
-  >
-    Track Truck Live
-  </a>
+
+        {/* ✅ Fixed Track Truck Live link */}
+        <a
+          href="http://localhost:5000"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="navbar-link"
+        >
+          Track Truck Live
+        </a>
       </div>
-      
+
       {/* Right: Cart & Auth */}
       <div className="navbar-right">
         <Link to="/cart" className="navbar-cart-link">
@@ -47,7 +49,8 @@ function NavBar() {
           </span>
         </Link>
 
-         <button 
+        {/* ✅ Enroute Order Button */}
+        <button 
           onClick={handleEnrouteOrder}
           className="navbar-btn navbar-enroute-btn"
         >
