@@ -276,6 +276,52 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* Coordinator Routes - UNPROTECTED */}
+<Route
+  path="/coordinator/requests"
+  element={<AcceptRejectRequests />}
+/>
+
+<Route
+  path="/coordinator/notifications"
+  element={<CoordinatorNotifications />}
+/>
+
+<Route
+  path="/coordinator/dashboard_enroute"
+  element={<CoordinatorDashboard_Enroute />}
+/>
+
+{/* Customer Routes - UNPROTECTED */}
+<Route
+  path="/customer/add-note/:orderId"
+  element={
+    <Layout>
+      <AddDeliveryNote />
+    </Layout>
+  }
+/>
+
+<Route
+  path="/customer/request-status"
+  element={
+    <Layout>
+      <RequestStatusCheck />
+    </Layout>
+  }
+/>
+
+{/* POS/Payment Routes - UNPROTECTED */}
+<Route
+  path="/pos/payment/:orderId"
+  element={<PaymentIntegration />}
+/>
+
+{/* Admin Reports - UNPROTECTED */}
+<Route
+  path="/admin-reports/all"
+  element={<AdminReports />}
+/>
 
 <Route
   path="/admin/truck-routes"
