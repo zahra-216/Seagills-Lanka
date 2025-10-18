@@ -47,15 +47,64 @@ export default function DriverMap() {
     }
   };
 
-  // Fetch driver’s assigned truck
+  // Fetch driver's assigned truck
   const fetchAssignment = async () => {
     try {
+      console.log("Fetching assignment for driverID:", driverID);
+      console.log("Current date:", new Date().toISOString());
+      
       const res = await fetch(
         `http://localhost:5000/api/assigned-trucks/driver/${driverID}`
       );
+      
+      console.log("Response status:", res.status);
+      
       const data = await res.json();
-      if (data.success && data.truck) setTruck(data.truck);
-      else setTruck(null);
+      console.log("Response data:", data);
+      
+      // If 404, let's try fetching all assignments to debug
+      if (res.status === 404) {
+        console.log("404 received, fetching all assignments for debugging...");
+        try {
+          const allRes = await fetch(`http://localhost:5000/api/assigned-trucks`);
+          const allData = await allRes.json();
+          console.log("All assignments:", allData);
+          
+          // Find this driver's assignments manually
+          const driverAssignments = allData.assignments?.filter(
+            a => a.driverID?._id === driverID
+          );
+          console.log("This driver's assignments:", driverAssignments);
+          
+          // Check if there's an assignment for today (date part only, ignore timezone)
+          const today = new Date();
+          const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+          console.log("Today's date string:", todayStr);
+          
+          const todayAssignment = driverAssignments?.find(a => {
+            const assignmentDate = new Date(a.date);
+            const assignmentDateStr = `${assignmentDate.getUTCFullYear()}-${String(assignmentDate.getUTCMonth() + 1).padStart(2, '0')}-${String(assignmentDate.getUTCDate()).padStart(2, '0')}`;
+            console.log("Assignment date string:", assignmentDateStr, "for date:", a.date);
+            return assignmentDateStr === todayStr;
+          });
+          
+          if (todayAssignment?.truckID) {
+            console.log("Found today's assignment manually:", todayAssignment);
+            setTruck(todayAssignment.truckID);
+            return;
+          }
+        } catch (debugErr) {
+          console.error("Debug fetch error:", debugErr);
+        }
+      }
+      
+      if (data.success && data.truck) {
+        console.log("Truck assigned:", data.truck);
+        setTruck(data.truck);
+      } else {
+        console.log("No truck assigned");
+        setTruck(null);
+      }
     } catch (err) {
       console.error("Error fetching assignment:", err);
       setTruck(null);
@@ -66,13 +115,15 @@ export default function DriverMap() {
 
   // Socket connection for live updates
   useEffect(() => {
+    if (!truck?._id) return; // Don't connect socket if no truck assigned
+
     const socket = io("http://localhost:5000");
 
     socket.emit("joinDriverRoom", driverID);
 
     // Listen for truck updates
     socket.on("update-truck-location", ({ truckID, lat, lon, status }) => {
-      if (truckID === truck?._id) {
+      if (truckID === truck._id) {
         setTruck((prev) => ({
           ...prev,
           currentLocation: { coordinates: [lon, lat] },
@@ -86,6 +137,7 @@ export default function DriverMap() {
       if (truck?.status === "assigned" && navigator.geolocation) {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
+            console.log("Sending location:", pos.coords.latitude, pos.coords.longitude);
             socket.emit("send-location", {
               truckID: truck._id,
               lat: pos.coords.latitude,

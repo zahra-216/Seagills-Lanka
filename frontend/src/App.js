@@ -40,6 +40,8 @@ import PaymentIntegration from "./components/pos/PaymentIntegration";
 import RouteManagement from "./pages/RouteManagement"; // <-- import it
 import CloseTrip from "./pages/CloseTrip";
 import Admin_Reports from "./pages/Admin_Reports";
+import DailyTruckReport from "./pages/DailyTruckReport";
+import TruckRouteSchedule from "./pages/TruckRouteSchedule";
 import CategoryDefaultStockManagement from "./pages/CategoryDefaultStockManagement";
 import TripReport from "./pages/TripReport";
 import AboutUs from "./Component/About/AboutUs";
@@ -283,7 +285,7 @@ function App() {
             </ProtectedRoute>
           }
         />
-
+        
         <Route
           path="/admin/preorder-report"
           element={
@@ -292,7 +294,61 @@ function App() {
             </ProtectedRoute>
           }
         />
+        {/* Coordinator Routes - UNPROTECTED */}
+<Route
+  path="/coordinator/requests"
+  element={<AcceptRejectRequests />}
+/>
 
+<Route
+  path="/coordinator/notifications"
+  element={<CoordinatorNotifications />}
+/>
+
+<Route
+  path="/coordinator/dashboard_enroute"
+  element={<CoordinatorDashboard_Enroute />}
+/>
+
+{/* Customer Routes - UNPROTECTED */}
+<Route
+  path="/customer/add-note/:orderId"
+  element={
+    <Layout>
+      <AddDeliveryNote />
+    </Layout>
+  }
+/>
+
+<Route
+  path="/customer/request-status"
+  element={
+    <Layout>
+      <RequestStatusCheck />
+    </Layout>
+  }
+/>
+
+{/* POS/Payment Routes - UNPROTECTED */}
+<Route
+  path="/pos/payment/:orderId"
+  element={<PaymentIntegration />}
+/>
+
+{/* Admin Reports - UNPROTECTED */}
+<Route
+  path="/admin-reports/all"
+  element={<AdminReports />}
+/>
+
+<Route
+  path="/admin/truck-routes"
+  element={
+    <ProtectedRoute allowedRoles={["Admin"]}>
+      <TruckRouteSchedule />
+    </ProtectedRoute>
+  }
+/>
         {/* Delivery Coordinator Routes - Protected */}
         <Route
           path="/coordinator-dashboard"
@@ -369,23 +425,40 @@ function App() {
           }
         />
 
-        <Route
-          path="/admin/routes"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <RouteManagement />
-            </ProtectedRoute>
-          }
-        />
+<Route
+  path="/admin/routes"
+  element={
+    <ProtectedRoute allowedRoles={["Admin"]}>
+      <RouteManagement />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/customer/request"
+  element={
+    <Layout>
+      <CustomerRequestForm />
+    </Layout>
+  }
+/>
 
-        <Route
-          path="/admin-map"
-          element={
-            <ProtectedRoute allowedRoles={["Admin"]}>
-              <AdminMap />
-            </ProtectedRoute>
-          }
-        />
+<Route
+  path="/admin-map"
+  element={
+    <ProtectedRoute allowedRoles={["Admin"]}>
+      <AdminMap />
+    </ProtectedRoute>
+  }
+/>
+<Route
+  path="/driver-map/:driverID"
+  element={
+    <ProtectedRoute allowedRoles={["TruckDriver"]}>
+      <DriverMap />
+    </ProtectedRoute>
+  }
+/>
+<Route path="/admin-reports/daily-truck" element={<DailyTruckReport />} />
 
         {/* Redirect unknown paths to Home */}
         <Route path="*" element={<Navigate to="/" />} />

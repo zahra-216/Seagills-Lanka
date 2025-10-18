@@ -79,10 +79,11 @@ const paymentRouter = require("./Route/PaymentRoute");
 const incidentRouter = require("./Route/IncidentRoute");
 const tripSummaryRouter = require("./Route/TripSummaryRoute");
 const orsRoute = require("./Route/ORSRoute"); // OpenRouteService
+const reportRoutes = require("./Route/TruckReportRoute"); // Truck reports
+
 const categoryDefaultStockRoutes = require("./Route/CategoryDefaultStockRoute");
 const coordinatorSummaryRouter = require("./Route/CoordinatorSummaryRoute");
 const inventoryRoutes = require("./Route/inventory"); // Import inventory routes
-// const reportRoutes = require("./Route/TruckReportRoute"); // Truck reports - EXCLUDED
 
 // Mount routers
 
@@ -121,8 +122,7 @@ app.use("/api/trip-summaries", tripSummaryRouter);
 app.use("/api/route", orsRoute);
 app.use("/api/category-default-stock", categoryDefaultStockRoutes);
 app.use("/api/coordinator-summary", coordinatorSummaryRouter);
-// app.use("/api/reports", reportRoutes); // EXCLUDED
-
+app.use("/api/reports", reportRoutes);
 // ------------------------
 // Routes
 // ------------------------

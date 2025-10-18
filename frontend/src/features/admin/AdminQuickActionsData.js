@@ -8,6 +8,7 @@ import {
   FaRoute,
   FaMapMarkedAlt,
   FaSearchLocation,
+  FaClock,
   FaBoxes,
   FaBoxOpen,
   FaClipboardList,
@@ -24,9 +25,9 @@ export const quickActions = [
     color: theme.colors.primary,
   },
   {
-    icon: <FaCalendarAlt />,
+    icon: <FaClock />,
     title: "Set Schedules",
-    description: "Manage delivery schedules",
+    description: "Manage truck routes and schedules",
     path: "/admin/schedules",
     color: "#FFA726",
   },
@@ -87,13 +88,13 @@ export const quickActions = [
     color: "#4DB6AC",
   },
   {
-    icon: <FaMapMarkedAlt />,
+    icon: <FaCalendarAlt />,
     title: "Route Assignment",
-    description: "Assign routes to trucks",
-    path: "/admin/assign-route",
+    description: "Assign routes to trucks for schedules",
+    path: "/admin/truck-routes",
     color: "#673AB7",
   },
-  {
+   {
     icon: <FaChartLine />,
     title: "View Reports",
     description: "Analytics and reports",

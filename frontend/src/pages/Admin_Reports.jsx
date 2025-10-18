@@ -4,8 +4,8 @@ import React, { useEffect } from "react";
 import styled from "styled-components";
 import { useNavigate } from "react-router-dom";
 import theme from "../styles/theme";
-import { FileText, TruckIcon, ClipboardList, FaTruck } from "lucide-react";
-import { FaTruck as TruckLogo } from "react-icons/fa";
+import { FileText, TruckIcon, ClipboardList } from "lucide-react";
+import { FaTruck } from "react-icons/fa";
 
 const AdminReports = () => {
   const navigate = useNavigate();
@@ -19,12 +19,22 @@ const AdminReports = () => {
 
   const reportCategories = [
     {
+      id: "daily-truck",
+      title: "Daily Truck Assignment Report",
+      description:
+        "View trucks assigned today, their routes, and statuses with PDF export",
+      icon: TruckIcon,
+      color: theme.colors.primary,
+      onClick: () => navigate("/admin-reports/daily-truck"),
+    },
+    {
       id: "enroute",
       title: "Enroute Order Report",
       description:
         "View real-time status and details of orders currently in transit",
       icon: TruckIcon,
       color: theme.colors.primary,
+      onClick: () => navigate("/admin-reports/enroute"),
     },
     {
       id: "preorder",
@@ -33,13 +43,7 @@ const AdminReports = () => {
         "Analyze scheduled orders and upcoming delivery requirements",
       icon: ClipboardList,
       color: theme.colors.success,
-    },
-    {
-      id: "truck-route",
-      title: "Truck Route Report",
-      description: "Track truck routes, efficiency metrics, and delivery paths",
-      icon: FileText,
-      color: theme.colors.warning,
+      onClick: () => navigate("/admin-reports/preorder"),
     },
   ];
 
@@ -48,7 +52,7 @@ const AdminReports = () => {
       <Header>
         <LogoSection onClick={() => navigate("/admin-dashboard")}>
           <Logo>
-            <TruckLogo />
+            <FaTruck />
           </Logo>
           <BrandInfo>
             <BrandName>Seagills Lanka</BrandName>
@@ -84,7 +88,7 @@ const AdminReports = () => {
           {reportCategories.map((report) => {
             const Icon = report.icon;
             return (
-              <ReportCard key={report.id}>
+              <ReportCard key={report.id} onClick={report.onClick}>
                 <IconWrapper color={report.color}>
                   <Icon size={32} />
                 </IconWrapper>
