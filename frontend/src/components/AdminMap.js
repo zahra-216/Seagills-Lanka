@@ -47,6 +47,11 @@ export default function AdminMap() {
   const [routePopup, setRoutePopup] = useState(null);
   const [routeLayer, setRouteLayer] = useState(null);
   const [mapInstance, setMapInstance] = useState(null);
+  
+  // Filter states
+  const [filterType, setFilterType] = useState("all");
+  const [selectedTruck, setSelectedTruck] = useState("");
+  const [selectedBranch, setSelectedBranch] = useState("");
 
   useEffect(() => {
     const fetchData = async () => {
@@ -96,6 +101,52 @@ export default function AdminMap() {
     );
   };
 
+  const getTruckBranch = (truckID) => {
+    // Find the truck and get its branchID directly from the truck model
+    const truck = trucks.find((t) => t._id === truckID);
+    if (!truck || !truck.branchID) return null;
+    return typeof truck.branchID === 'object' ? truck.branchID._id : truck.branchID;
+  };
+
+  const getBranchTrucks = (branchID) => {
+    // Get all trucks that belong to this branch (from truck.branchID field)
+    return trucks
+      .filter((t) => {
+        if (!t.branchID) return false;
+        const truckBranchID = typeof t.branchID === 'object' ? t.branchID._id : t.branchID;
+        return truckBranchID === branchID;
+      })
+      .map((t) => t._id);
+  };
+
+  // Filter logic
+  const getFilteredTrucks = () => {
+    if (filterType === "all") return trucks;
+    if (filterType === "truck" && selectedTruck) {
+      return trucks.filter((t) => t._id === selectedTruck);
+    }
+    if (filterType === "branch" && selectedBranch) {
+      const branchTruckIDs = getBranchTrucks(selectedBranch);
+      return trucks.filter((t) => branchTruckIDs.includes(t._id));
+    }
+    return trucks;
+  };
+
+  const getFilteredBranches = () => {
+    if (filterType === "all") return branches;
+    if (filterType === "truck" && selectedTruck) {
+      const branchID = getTruckBranch(selectedTruck);
+      return branches.filter((b) => b._id === branchID);
+    }
+    if (filterType === "branch" && selectedBranch) {
+      return branches.filter((b) => b._id === selectedBranch);
+    }
+    return branches;
+  };
+
+  const filteredTrucks = getFilteredTrucks();
+  const filteredBranches = getFilteredBranches();
+
   const handleBranchClick = (branch) => {
     fetch(`http://localhost:5000/api/routes?branchID=${branch._id}`)
       .then((res) => res.json())
@@ -137,14 +188,21 @@ export default function AdminMap() {
     }
   };
 
+  const handleFilterTypeChange = (type) => {
+    setFilterType(type);
+    setSelectedTruck("");
+    setSelectedBranch("");
+    closeRoutePopup();
+  };
+
   const markers = [
-    ...trucks
+    ...filteredTrucks
       .filter((t) => t.currentLocation?.coordinates)
       .map((t) => [
         t.currentLocation.coordinates[1],
         t.currentLocation.coordinates[0],
       ]),
-    ...branches
+    ...filteredBranches
       .filter((b) => b.location?.coordinates)
       .map((b) => [b.location.coordinates[1], b.location.coordinates[0]]),
   ];
@@ -165,6 +223,173 @@ export default function AdminMap() {
         boxSizing: "border-box",
       }}
     >
+      {/* Filter Bar - Horizontal at top */}
+      <div
+        style={{
+          position: "fixed",
+          top: 0,
+          left: 0,
+          right: 0,
+          background: "#fff",
+          padding: "12px 20px",
+          zIndex: 9999,
+          boxShadow: "0 2px 8px rgba(0,0,0,0.1)",
+          fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+          display: "flex",
+          alignItems: "center",
+          gap: "12px",
+          flexWrap: "wrap",
+        }}
+      >
+        <span
+          style={{
+            fontSize: "15px",
+            fontWeight: 600,
+            color: "#333",
+          }}
+        >
+          Filter:
+        </span>
+
+        {/* Filter Type Buttons */}
+        <div style={{ display: "flex", gap: "6px" }}>
+          <button
+            onClick={() => handleFilterTypeChange("all")}
+            style={{
+              padding: "10px 12px",
+              border: "none",
+              borderRadius: "8px",
+              background: filterType === "all" ? "#e6e6e6" : "#f8f8f8",
+              color: "#333",
+              cursor: "pointer",
+              fontSize: "14px",
+              transition: "background 0.2s, box-shadow 0.2s",
+              boxShadow: filterType === "all" ? "inset 0 0 0 1px #ccc" : "none",
+            }}
+            onMouseEnter={(e) => {
+              if (filterType !== "all") {
+                e.target.style.background = "#e6e6e6";
+                e.target.style.boxShadow = "inset 0 0 0 1px #ccc";
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (filterType !== "all") {
+                e.target.style.background = "#f8f8f8";
+                e.target.style.boxShadow = "none";
+              }
+            }}
+          >
+            Show All
+          </button>
+          <button
+            onClick={() => handleFilterTypeChange("truck")}
+            style={{
+              padding: "10px 12px",
+              border: "none",
+              borderRadius: "8px",
+              background: filterType === "truck" ? "#e6e6e6" : "#f8f8f8",
+              color: "#333",
+              cursor: "pointer",
+              fontSize: "14px",
+              transition: "background 0.2s, box-shadow 0.2s",
+              boxShadow: filterType === "truck" ? "inset 0 0 0 1px #ccc" : "none",
+            }}
+            onMouseEnter={(e) => {
+              if (filterType !== "truck") {
+                e.target.style.background = "#e6e6e6";
+                e.target.style.boxShadow = "inset 0 0 0 1px #ccc";
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (filterType !== "truck") {
+                e.target.style.background = "#f8f8f8";
+                e.target.style.boxShadow = "none";
+              }
+            }}
+          >
+            By Truck
+          </button>
+          <button
+            onClick={() => handleFilterTypeChange("branch")}
+            style={{
+              padding: "10px 12px",
+              border: "none",
+              borderRadius: "8px",
+              background: filterType === "branch" ? "#e6e6e6" : "#f8f8f8",
+              color: "#333",
+              cursor: "pointer",
+              fontSize: "14px",
+              transition: "background 0.2s, box-shadow 0.2s",
+              boxShadow: filterType === "branch" ? "inset 0 0 0 1px #ccc" : "none",
+            }}
+            onMouseEnter={(e) => {
+              if (filterType !== "branch") {
+                e.target.style.background = "#e6e6e6";
+                e.target.style.boxShadow = "inset 0 0 0 1px #ccc";
+              }
+            }}
+            onMouseLeave={(e) => {
+              if (filterType !== "branch") {
+                e.target.style.background = "#f8f8f8";
+                e.target.style.boxShadow = "none";
+              }
+            }}
+          >
+            By Branch
+          </button>
+        </div>
+
+        {/* Truck Selector */}
+        {filterType === "truck" && (
+          <select
+            value={selectedTruck}
+            onChange={(e) => setSelectedTruck(e.target.value)}
+            style={{
+              padding: "10px 12px",
+              border: "1px solid #ddd",
+              borderRadius: "8px",
+              fontSize: "14px",
+              background: "#f8f8f8",
+              color: "#333",
+              cursor: "pointer",
+              minWidth: "200px",
+            }}
+          >
+            <option value="">-- Select Truck --</option>
+            {trucks.map((truck) => (
+              <option key={truck._id} value={truck._id}>
+                {truck.plateNo || truck.truckNumber || truck._id}
+              </option>
+            ))}
+          </select>
+        )}
+
+        {/* Branch Selector */}
+        {filterType === "branch" && (
+          <select
+            value={selectedBranch}
+            onChange={(e) => setSelectedBranch(e.target.value)}
+            style={{
+              padding: "10px 12px",
+              border: "1px solid #ddd",
+              borderRadius: "8px",
+              fontSize: "14px",
+              background: "#f8f8f8",
+              color: "#333",
+              cursor: "pointer",
+              minWidth: "200px",
+            }}
+          >
+            <option value="">-- Select Branch --</option>
+            {branches.map((branch) => (
+              <option key={branch._id} value={branch._id}>
+                {branch.branchName}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+
       <MapContainer
         center={defaultCenter}
         zoom={8}
@@ -176,7 +401,7 @@ export default function AdminMap() {
           attribution="Seagills Lanka Delivery"
         />
 
-        {branches.map((b) => {
+        {filteredBranches.map((b) => {
           const coords = b.location?.coordinates;
           if (!coords) return null;
           const [lon, lat] = coords;
@@ -200,7 +425,7 @@ export default function AdminMap() {
           );
         })}
 
-        {trucks.map((t) => {
+        {filteredTrucks.map((t) => {
           const coords = t.currentLocation?.coordinates;
           if (!coords) return null;
 
@@ -229,7 +454,7 @@ export default function AdminMap() {
         <RoutePolylineComponent routeLayer={routeLayer} map={mapInstance} />
       </MapContainer>
 
-      {/* Branch Routes Popup - NO BACKDROP, map remains visible */}
+      {/* Branch Routes Popup */}
       {routePopup && (
         <div
           className="branch-popup"
@@ -248,7 +473,6 @@ export default function AdminMap() {
             fontFamily: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
           }}
         >
-          {/* Header */}
           <div
             className="branch-popup-header"
             style={{
@@ -299,7 +523,6 @@ export default function AdminMap() {
             </button>
           </div>
 
-          {/* Routes */}
           <div>
             {routePopup.routes.length === 0 ? (
               <p style={{ color: "#6b7280", margin: "16px 0", fontSize: "14px" }}>
